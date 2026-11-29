@@ -21,6 +21,7 @@ const bodySchema = z.object({
   customNiche: z.string().max(80).optional().nullable(),
   callerIds: z.array(z.string().uuid()).min(1).max(2),
   perCaller: z.number().int().min(1).max(MAX_PER_CALLER),
+  sources: z.array(z.enum(['google_places', 'yelp'])).max(5).optional(),
 });
 
 export async function POST(request: NextRequest) {

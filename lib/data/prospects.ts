@@ -11,6 +11,7 @@ import type {
 } from '@/lib/types';
 import {
   CALL_PAGE_SIZE,
+  CONVERSATION_OUTCOMES,
   DM_REACHED_OUTCOMES,
   QUEUE_DISPOSITIONS,
   type CallSort,
@@ -473,7 +474,7 @@ export interface LogFilters {
   date_from?: string;
   date_to?: string;
   prospect?: string; // company name search
-  outcome?: ProspectDisposition | 'interested_any' | 'booked' | 'callback' | 'dnc';
+  outcome?: ProspectDisposition | 'convo' | 'interested_any' | 'booked' | 'callback' | 'dnc';
   page?: number;
 }
 
@@ -503,6 +504,9 @@ export async function listCallLogs(
   }
   switch (filters.outcome) {
     case undefined:
+      break;
+    case 'convo':
+      query = query.in('outcome', CONVERSATION_OUTCOMES);
       break;
     case 'interested_any':
       query = query.in('outcome', ['interested', 'follow_up_required']);

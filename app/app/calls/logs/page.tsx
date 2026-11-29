@@ -69,7 +69,7 @@ export default async function CallLogsPage({
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title="Call logs"
-        description="A permanent record of every call. Entries cannot be edited or deleted."
+        description="A permanent record of every call, no-answers included. Only conversations count toward the daily goal and team board. Entries cannot be edited or deleted."
       />
       <CallsSubnav />
 
@@ -108,6 +108,7 @@ export default async function CallLogsPage({
           />
           <Select name="outcome" defaultValue={filters.outcome ?? ''} aria-label="Outcome" className={isAdmin ? 'col-span-2 lg:col-span-2' : 'col-span-2 lg:col-span-3'}>
             <option value="">All outcomes</option>
+            <option value="convo">Conversations only (counts on the board)</option>
             <option value="interested_any">Interested or follow-up</option>
             <option value="booked">Appointment booked</option>
             <option value="callback">Callback requested</option>

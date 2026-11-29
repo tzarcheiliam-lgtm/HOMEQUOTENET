@@ -21,21 +21,27 @@ export const DISPOSITIONS: {
   queue: boolean;
   /** Counts as reaching a decision-maker for the contact-rate metric. */
   dmReached: boolean;
+  /**
+   * Someone picked up and talked, so the call counts on the board (daily goal,
+   * streak, team board). No answer, voicemail, wrong number and duplicate are
+   * still logged, but they don't count.
+   */
+  conversation: boolean;
 }[] = [
-  { value: 'new', label: 'New', variant: 'default', queue: true, dmReached: false },
-  { value: 'calling', label: 'Calling', variant: 'secondary', queue: true, dmReached: false },
-  { value: 'no_answer', label: 'No answer', variant: 'muted', queue: true, dmReached: false },
-  { value: 'left_voicemail', label: 'Left voicemail', variant: 'muted', queue: true, dmReached: false },
-  { value: 'gatekeeper', label: 'Gatekeeper', variant: 'secondary', queue: true, dmReached: false },
-  { value: 'spoke_with_dm', label: 'Spoke with decision maker', variant: 'secondary', queue: true, dmReached: true },
-  { value: 'callback_requested', label: 'Callback requested', variant: 'warning', queue: true, dmReached: true },
-  { value: 'interested', label: 'Interested', variant: 'success', queue: true, dmReached: true },
-  { value: 'follow_up_required', label: 'Follow-up required', variant: 'warning', queue: true, dmReached: true },
-  { value: 'appointment_booked', label: 'Appointment booked', variant: 'success', queue: false, dmReached: true },
-  { value: 'not_interested', label: 'Not interested', variant: 'muted', queue: false, dmReached: true },
-  { value: 'wrong_number', label: 'Wrong number', variant: 'muted', queue: false, dmReached: false },
-  { value: 'duplicate', label: 'Duplicate', variant: 'muted', queue: false, dmReached: false },
-  { value: 'do_not_call', label: 'Do not call', variant: 'muted', queue: false, dmReached: false },
+  { value: 'new', label: 'New', variant: 'default', queue: true, dmReached: false, conversation: false },
+  { value: 'calling', label: 'Calling', variant: 'secondary', queue: true, dmReached: false, conversation: false },
+  { value: 'no_answer', label: 'No answer', variant: 'muted', queue: true, dmReached: false, conversation: false },
+  { value: 'left_voicemail', label: 'Left voicemail', variant: 'muted', queue: true, dmReached: false, conversation: false },
+  { value: 'gatekeeper', label: 'Gatekeeper', variant: 'secondary', queue: true, dmReached: false, conversation: true },
+  { value: 'spoke_with_dm', label: 'Spoke with decision maker', variant: 'secondary', queue: true, dmReached: true, conversation: true },
+  { value: 'callback_requested', label: 'Callback requested', variant: 'warning', queue: true, dmReached: true, conversation: true },
+  { value: 'interested', label: 'Interested', variant: 'success', queue: true, dmReached: true, conversation: true },
+  { value: 'follow_up_required', label: 'Follow-up required', variant: 'warning', queue: true, dmReached: true, conversation: true },
+  { value: 'appointment_booked', label: 'Appointment booked', variant: 'success', queue: false, dmReached: true, conversation: true },
+  { value: 'not_interested', label: 'Not interested', variant: 'muted', queue: false, dmReached: true, conversation: true },
+  { value: 'wrong_number', label: 'Wrong number', variant: 'muted', queue: false, dmReached: false, conversation: false },
+  { value: 'duplicate', label: 'Duplicate', variant: 'muted', queue: false, dmReached: false, conversation: false },
+  { value: 'do_not_call', label: 'Do not call', variant: 'muted', queue: false, dmReached: false, conversation: true },
 ];
 
 export const DISPOSITION_LABELS = Object.fromEntries(
@@ -53,6 +59,11 @@ export const QUEUE_DISPOSITIONS = DISPOSITIONS.filter((d) => d.queue).map(
 
 /** Outcomes that mean a decision-maker was actually reached. */
 export const DM_REACHED_OUTCOMES = DISPOSITIONS.filter((d) => d.dmReached).map(
+  (d) => d.value
+);
+
+/** Outcomes that count toward the board: a real conversation happened. */
+export const CONVERSATION_OUTCOMES = DISPOSITIONS.filter((d) => d.conversation).map(
   (d) => d.value
 );
 

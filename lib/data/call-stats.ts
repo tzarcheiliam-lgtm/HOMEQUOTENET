@@ -9,11 +9,13 @@ import {
   badgesFor,
   clampGoal,
   comboCount,
+  countsAsConversation,
   countByDay,
   countByHour,
   currentStreak,
   dayKey,
   dedupeEvents,
+  isUnansweredNote,
   lastDays,
   personalBests,
   shiftDay,
@@ -66,15 +68,26 @@ interface AttemptRow {
 interface ContactRow {
   lead_id: string;
   actor_id: string;
+  body: string | null;
   created_at: string;
 }
 
-/** Both logs as one list of CallEvents per user, since `since`. */
+/**
+ * One user's calls. `all` is every logged attempt (the contact-rate funnel and
+ * the combo need the no-answers); `counted` is only the conversations, which
+ * is what the daily goal, streak, bests and team board count.
+ */
+export interface UserEvents {
+  all: CallEvent[];
+  counted: CallEvent[];
+}
+
+/** Both logs as one set of CallEvents per user, since `since`. */
 async function loadEvents(
   db: Db,
   since: string,
   userId: string | null
-): Promise<Map<string, CallEvent[]>> {
+): Promise<Map<string, UserEvents>> {
   const [attempts, contacts] = await Promise.all([
     pageAll<AttemptRow>((from, to) => {
       let q = db
@@ -87,25 +100,29 @@ async function loadEvents(
     pageAll<ContactRow>((from, to) => {
       let q = db
         .from('lead_activities')
-        .select('lead_id, actor_id, created_at')
+        .select('lead_id, actor_id, body, created_at')
         .eq('type', 'contact_attempt')
         .gte('created_at', since);
       if (userId) q = q.eq('actor_id', userId);
       return q.order('created_at', { ascending: true }).range(from, to);
     }),
   ]);
-  const byUser = new Map<string, CallEvent[]>();
+  const raw = new Map<string, CallEvent[]>();
   const push = (uid: string | null, e: CallEvent) => {
     if (!uid) return;
-    const list = byUser.get(uid) ?? [];
+    const list = raw.get(uid) ?? [];
     list.push(e);
-    byUser.set(uid, list);
+    raw.set(uid, list);
   };
   for (const a of attempts)
     push(a.caller_id, { at: a.created_at, key: a.prospect_id, outcome: a.outcome, source: 'prospect' });
   for (const c of contacts)
-    push(c.actor_id, { at: c.created_at, key: c.lead_id, outcome: null, source: 'lead' });
-  for (const [uid, list] of byUser) byUser.set(uid, dedupeEvents(list));
+    push(c.actor_id, { at: c.created_at, key: c.lead_id, outcome: null, source: 'lead', unanswered: isUnansweredNote(c.body) });
+  // Dedupe each set on its own, so a no-answer followed seconds later by a real
+  // conversation with the same prospect still counts the conversation.
+  const byUser = new Map<string, UserEvents>();
+  for (const [uid, list] of raw)
+    byUser.set(uid, { all: dedupeEvents(list), counted: dedupeEvents(list.filter(countsAsConversation)) });
   return byUser;
 }
 
@@ -175,7 +192,7 @@ export const getGoalSnapshot = cache(async (userId: string): Promise<GoalSnapsho
   const [targets, byUser] = await Promise.all([targetsFor(db, userId), loadEvents(db, sinceDaysAgo(45, now), userId)]);
   const goal = targets.goal;
   const monday = lastDays(todayKey, mondayOffset(todayKey) + 1)[0];
-  const events = byUser.get(userId) ?? [];
+  const { all, counted: events } = byUser.get(userId) ?? { all: [], counted: [] };
   const todays = events.filter((e) => dayKey(e.at) === todayKey);
   const calls = countByDay(events);
   const dms = countByDay(events.filter((e) => isDm(e.outcome)));
@@ -187,7 +204,7 @@ export const getGoalSnapshot = cache(async (userId: string): Promise<GoalSnapsho
     todayKey,
     today: todays.length,
     streak: currentStreak(calls, goal, todayKey),
-    combo: comboCount(todays.filter((e) => e.source === 'prospect')),
+    combo: comboCount(all.filter((e) => dayKey(e.at) === todayKey && e.source === 'prospect')),
     bookedToday: booked.get(todayKey) ?? 0,
     recent: todays
       .filter((e) => e.key && Date.parse(e.at) >= cutoff)
@@ -285,7 +302,7 @@ export async function getCallStats(userId: string): Promise<CallStats> {
       .eq('outcome', 'appointment_booked'),
     emailStats(db, userId, now),
   ]);
-  const events = byUser.get(userId) ?? [];
+  const { all, counted: events } = byUser.get(userId) ?? { all: [], counted: [] };
   const calls = countByDay(events);
 
   // The ghost: the best day before today.
@@ -298,7 +315,8 @@ export async function getCallStats(userId: string): Promise<CallStats> {
     }
   }
 
-  const prospectEvents = events.filter((e) => e.source === 'prospect') as (CallEvent & {
+  // The funnel's contact rate needs every attempt, no-answers included.
+  const prospectEvents = all.filter((e) => e.source === 'prospect') as (CallEvent & {
     outcome: ProspectDisposition;
   })[];
   const asAttempts = (list: typeof prospectEvents) =>
@@ -387,7 +405,7 @@ export async function getTeamBoard(): Promise<BoardRow[]> {
 
   return profiles
     .map((p) => {
-      const events = byUser.get(p.id) ?? [];
+      const events = byUser.get(p.id)?.counted ?? [];
       const calls = countByDay(events);
       const goal = clampGoal(p.daily_call_goal ?? DEFAULT_DAILY_GOAL);
       const thisWeek = events.filter((e) => dayKey(e.at) >= mondayKey);

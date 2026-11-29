@@ -13,9 +13,13 @@ import {
   type Disqualification,
   type ExistingKeys,
   type Niche,
+  type PlannedQuery,
   type QualifiedProspect,
+  type SourcedBusiness,
 } from './catalog';
 import * as places from './google-places';
+import * as yelp from './yelp';
+import { PROSPECT_SOURCES, type SourceId } from './sources';
 
 /**
  * Orchestrates one "Find New Prospects" run end to end, reporting progress as
@@ -29,6 +33,8 @@ export interface RefreshRequest {
   customNiche?: string | null;
   callerIds: string[];
   perCaller: number;
+  /** Which sources to search; omitted = every source that has a key. */
+  sources?: string[];
 }
 
 export type ProgressEvent =
@@ -38,6 +44,24 @@ export type ProgressEvent =
   | { type: 'error'; message: string; runId?: string };
 
 export const MAX_PER_CALLER = 250;
+
+const SOURCE_CONFIGURED: Record<SourceId, () => boolean> = {
+  google_places: places.isConfigured,
+  yelp: yelp.isConfigured,
+};
+
+/**
+ * Runs one planned query on one source, handing each page of listings to
+ * `onPage`. Google takes the whole text query; Yelp takes the term and place.
+ */
+async function searchSource(
+  id: SourceId,
+  q: PlannedQuery,
+  onPage: (page: SourcedBusiness[]) => Promise<boolean | void>
+): Promise<void> {
+  if (id === 'yelp') await yelp.searchBusinesses(q, onPage);
+  else await places.searchText(q.text, onPage);
+}
 
 /** Active accounts that can hold prospects: callers, and the admins who run them. */
 export async function listAssignees(supabase: SupabaseClient): Promise<CallerOption[]> {
@@ -105,6 +129,11 @@ export async function runRefresh(
     }
   }
 
+  // Sources: the ones asked for (or all), then only those with a key.
+  const asked = req.sources?.length ? req.sources : PROSPECT_SOURCES.map((x) => x.id);
+  const selected = PROSPECT_SOURCES.filter((x) => asked.includes(x.id) && SOURCE_CONFIGURED[x.id]());
+  const wanted = PROSPECT_SOURCES.filter((x) => asked.includes(x.id));
+
   // The run row exists from the first moment so a crash still leaves a record.
   const { data: run, error: runErr } = await supabase
     .from('prospect_refresh_runs')
@@ -114,7 +143,7 @@ export async function runRefresh(
       callers: callerIds,
       requested_per_caller: perCaller,
       counties: TARGET_COUNTIES.map((c) => c.name),
-      provider: places.PROVIDER_ID,
+      provider: selected.map((x) => x.id).join(',') || places.PROVIDER_ID,
       status: 'running',
     })
     .select('id')
@@ -136,11 +165,17 @@ export async function runRefresh(
       .eq('id', runId);
   };
 
-  if (!places.isConfigured()) {
+  if (selected.length === 0) {
     await progress(`Searching for ${niche.label}...`);
-    await progress(`No business-data source is connected (${places.PROVIDER_ENV} is not set).`);
-    await finish({ status: 'not_configured', error: `${places.PROVIDER_ENV} not set` });
-    await emit({ type: 'not_configured', envVar: places.PROVIDER_ENV, provider: 'Google Places API (New)', runId });
+    const envVars = (wanted.length ? wanted : PROSPECT_SOURCES).map((x) => x.envVar);
+    await progress(`No business-data source is connected (${envVars.join(' or ')} is not set).`);
+    await finish({ status: 'not_configured', error: `${envVars.join(' / ')} not set` });
+    await emit({
+      type: 'not_configured',
+      envVar: envVars.join(' or '),
+      provider: (wanted.length ? wanted : PROSPECT_SOURCES).map((x) => x.label).join(' or '),
+      runId,
+    });
     return;
   }
 
@@ -158,32 +193,54 @@ export async function runRefresh(
       closed: 0, no_phone: 0, invalid_phone: 0, outside_target_counties: 0, niche_mismatch: 0,
     };
 
-    let lastCounty = '';
-    for (const q of planQueries(niche)) {
+    const bySource: Record<string, number> = {};
+    const skipped: string[] = [];
+    for (const source of selected) {
       if (accepted.length >= target) break;
-      if (q.county !== lastCounty) {
-        lastCounty = q.county;
-        await progress(`Searching ${q.county} County...`);
-      }
-      await places.searchText(q.text, async (page) => {
-        for (const b of page) {
-          if (seenThisRun.has(b.externalId)) continue; // same listing from an overlapping query
-          seenThisRun.add(b.externalId);
-          fetched += 1;
-          const judged = qualify(b, niche);
-          if (!judged.ok) {
-            unqualified += 1;
-            reasons[judged.reason] += 1;
-            continue;
-          }
-          if (isDuplicate(judged.prospect, existing)) {
-            duplicates += 1;
-            continue;
-          }
-          accepted.push(judged.prospect);
+      await progress(`Searching ${source.label}...`);
+      const before = accepted.length;
+      let lastCounty = '';
+      for (const q of planQueries(niche)) {
+        if (accepted.length >= target) break;
+        if (q.county !== lastCounty) {
+          lastCounty = q.county;
+          await progress(`${source.label}: ${q.county} County...`);
         }
-        return accepted.length >= target; // stop paging once we have enough
-      });
+        try {
+          await searchSource(source.id, q, async (page) => {
+            for (const b of page) {
+              const uid = `${b.externalSource}:${b.externalId}`;
+              if (seenThisRun.has(uid)) continue; // same listing from an overlapping query
+              seenThisRun.add(uid);
+              fetched += 1;
+              const judged = qualify(b, niche);
+              if (!judged.ok) {
+                unqualified += 1;
+                reasons[judged.reason] += 1;
+                continue;
+              }
+              // isDuplicate also catches the same business found on another source (phone, domain, name + city).
+              if (isDuplicate(judged.prospect, existing)) {
+                duplicates += 1;
+                continue;
+              }
+              accepted.push(judged.prospect);
+            }
+            return accepted.length >= target; // stop paging once we have enough
+          });
+        } catch (e) {
+          // One source failing (bad key, quota) must not sink the others.
+          if (selected.length === 1) throw e;
+          skipped.push(`${source.label}: ${(e as Error).message}`);
+          await progress(`${source.label} stopped (${(e as Error).message}); carrying on with the others.`);
+          break;
+        }
+      }
+      bySource[source.id] = accepted.length - before;
+    }
+    if (accepted.length === 0 && skipped.length === selected.length) throw new Error(skipped.join(' · '));
+    for (const source of selected) {
+      if (bySource[source.id] !== undefined) await progress(`${source.label}: ${bySource[source.id]} new`);
     }
 
     await progress('Checking business information...');
@@ -233,7 +290,7 @@ export async function runRefresh(
       actor_id: me.id,
       action: 'prospect.refresh',
       target_user_id: null,
-      metadata: { run_id: runId, niche: niche.label, callers: callerIds, added, duplicates, unqualified, reasons },
+      metadata: { run_id: runId, niche: niche.label, callers: callerIds, sources: selected.map((x) => x.id), by_source: bySource, added, duplicates, unqualified, reasons },
     });
     await emit({ type: 'done', added, duplicates, unqualified, runId });
   } catch (e) {

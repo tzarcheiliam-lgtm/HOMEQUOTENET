@@ -25,7 +25,7 @@ let db: PGlite;
 let stats: typeof import('@/lib/data/call-stats');
 
 /** Inserts `n` attempts for `caller` on distinct prospects, `stepSec` apart, ending at `endIso`. */
-async function attempts(caller: string, n: number, endIso: string, outcome = 'no_answer', stepSec = 120) {
+async function attempts(caller: string, n: number, endIso: string, outcome = 'gatekeeper', stepSec = 120) {
   await db.query(
     `with p as (
        insert into public.contractor_prospects (company_name)
@@ -69,10 +69,13 @@ beforeAll(async () => {
   // ending 11:55 (+1 duplicate log, +3 DM conversations, +1 booking).
   await attempts(id.caller, 100, '2026-10-23T23:00:00Z');
   await attempts(id.caller, 100, '2026-10-26T23:00:00Z');
-  await attempts(id.caller, 1200, '2026-10-20T23:30:00Z', 'left_voicemail', 30);
+  await attempts(id.caller, 1200, '2026-10-20T23:30:00Z', 'gatekeeper', 30);
   await attempts(id.caller, 36, '2026-10-27T18:40:00Z');
   await attempts(id.caller, 3, '2026-10-27T18:50:00Z', 'spoke_with_dm');
   await attempts(id.caller, 1, '2026-10-27T18:55:00Z', 'appointment_booked');
+  // No-answers and voicemails are logged but never count on the board.
+  await attempts(id.caller, 10, '2026-10-27T18:30:00Z', 'no_answer');
+  await attempts(id.caller, 5, '2026-10-27T18:10:00Z', 'left_voicemail');
   // A double-saved call on the same prospect 20s apart counts once.
   await db.query(
     `insert into public.prospect_call_attempts (prospect_id, caller_id, outcome, new_disposition, attempt_number, created_at)
@@ -86,9 +89,17 @@ beforeAll(async () => {
   const { rows: [lead] } = await db.query<{ id: string }>(`insert into public.leads (first_name) values ('Hana') returning id`);
   await db.query(
     `insert into public.lead_activities (lead_id, actor_id, type, body, created_at)
-     select $1, $2, 'contact_attempt', 'No answer', $3::timestamptz - g * interval '5 minutes'
+     select $1, $2, 'contact_attempt', 'Reached — talked', $3::timestamptz - g * interval '5 minutes'
      from generate_series(0, 6) g`,
     [lead.id, id.setter, '2026-10-27T18:00:00Z']
+  );
+  // Homeowner calls nobody picked up don't count either.
+  await db.query(
+    `insert into public.lead_activities (lead_id, actor_id, type, body, created_at)
+     select $1, $2, 'contact_attempt', case when g % 2 = 0 then 'No answer' else 'Left voicemail' end,
+            $3::timestamptz - g * interval '5 minutes'
+     from generate_series(0, 3) g`,
+    [lead.id, id.setter, '2026-10-27T16:00:00Z']
   );
   // A note is not a call.
   await db.query(`insert into public.lead_activities (lead_id, actor_id, type, body) values ($1, $2, 'note', 'hi')`, [lead.id, id.setter]);
@@ -99,7 +110,7 @@ afterAll(() => {
 });
 
 describe('getGoalSnapshot', () => {
-  it('counts today across the 8–5 day, deduped, with streak, combo and bookings', async () => {
+  it('counts only conversations today, deduped, with streak, combo and bookings', async () => {
     const s = await stats.getGoalSnapshot(id.caller);
     expect(s.goal).toBe(100);
     expect(s.todayKey).toBe('2026-10-27');
@@ -114,7 +125,7 @@ describe('getGoalSnapshot', () => {
     expect(s.week.find((d) => d.key === '2026-10-26')?.calls).toBe(100);
   });
 
-  it('counts homeowner contact attempts for setters, not notes', async () => {
+  it('counts homeowner conversations for setters, not notes or no-answers', async () => {
     const s = await stats.getGoalSnapshot(id.setter);
     expect(s.today).toBe(12);
     expect(s.goal).toBe(100);
@@ -133,7 +144,8 @@ describe('getCallStats', () => {
     expect(s.days.at(-1)!.key).toBe('2026-10-27');
     expect(s.hourlyToday.reduce((a, b) => a + b, 0)).toBe(40);
     expect(s.bestDayKey).toBe('2026-10-20');
-    expect(s.funnelToday.attempts).toBe(40);
+    // The funnel keeps every attempt (15 unanswered + 40 conversations) for the contact rate.
+    expect(s.funnelToday.attempts).toBe(55);
     expect(s.funnelToday.dmConversations).toBe(4);
     expect(s.bests.find((b) => b.id === 'calls')?.value).toBe(1200);
     expect(s.badges.find((b) => b.id === 'first-goal')?.earned).toBe(true);

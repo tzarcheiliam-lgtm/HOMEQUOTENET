@@ -10,7 +10,7 @@
  * Columns (CSV header or JSON keys), all optional except company_name:
  *   company_name, phone, website, email, city, county, state, service_area,
  *   primary_services (";" or "," separated), category, rating, review_count,
- *   assigned_to (caller first name or email, e.g. "Liam"), notes
+ *   assigned_to (caller first name or email, e.g. "Liam"), notes, niche
  *
  * What it does before writing anything — and prints as a report:
  *   - normalizes phones (E.164) and websites (domain), classifies
@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { parseCsv } from '../lib/calls/csv.ts';
 import {
   buildReport,
   type NormalizedProspect,
@@ -45,40 +46,6 @@ if (!file) {
 }
 
 /* ---- Read ------------------------------------------------------------------ */
-
-function parseCsv(text: string): Record<string, string>[] {
-  // RFC 4180: quoted fields may contain commas, quotes ("") and newlines.
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else inQuotes = false;
-      } else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ',') {
-      row.push(field);
-      field = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(field);
-      field = '';
-      if (row.some((f) => f.trim() !== '')) rows.push(row);
-      row = [];
-    } else field += c;
-  }
-  row.push(field);
-  if (row.some((f) => f.trim() !== '')) rows.push(row);
-  if (rows.length === 0) return [];
-  const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
-  return rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ''])));
-}
 
 const raw = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
 const sourceRows: RawProspectRow[] =
@@ -174,13 +141,13 @@ try {
       `insert into public.contractor_prospects
          (company_name, phone, website, email, city, county, state, service_area,
           primary_services, category, rating, review_count, is_pool_cleaning_only, flags,
-          assigned_to, assigned_at, notes, source, import_batch)
+          assigned_to, assigned_at, notes, source, import_batch, niche)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
-               case when $15::uuid is null then null else now() end, $16, 'import', $17)`,
+               case when $15::uuid is null then null else now() end, $16, 'import', $17, $18)`,
       [
         k.company_name, k.phone, k.website, k.email, k.city, k.county, k.state, k.service_area,
         k.primary_services, k.category, k.rating, k.review_count, k.is_pool_cleaning_only, k.flags,
-        assignee, k.notes, batch,
+        assignee, k.notes, batch, k.niche,
       ]
     );
     written += 1;

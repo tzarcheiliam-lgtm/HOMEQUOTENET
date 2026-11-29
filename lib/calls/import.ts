@@ -20,6 +20,8 @@ export interface RawProspectRow {
   /** Free-text caller name / handle from the source list ("Liam", "Nadav"). */
   assigned_to?: string | null;
   notes?: string | null;
+  /** Niche label, e.g. "Roofing Contractors". */
+  niche?: string | null;
 }
 
 export interface NormalizedProspect {
@@ -41,6 +43,7 @@ export interface NormalizedProspect {
   is_pool_cleaning_only: boolean;
   flags: string[];
   notes: string | null;
+  niche: string | null;
 }
 
 function clean(v: unknown): string | null {
@@ -191,6 +194,7 @@ export function normalizeRow(row: RawProspectRow): NormalizedProspect | null {
     is_pool_cleaning_only: looksPoolCleaningOnly(services, category, company),
     flags,
     notes: clean(row.notes),
+    niche: clean(row.niche),
   };
 }
 

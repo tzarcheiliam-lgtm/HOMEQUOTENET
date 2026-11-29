@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { logContactAttempt, type LeadFormState } from '@/lib/actions/leads';
 import { useGoal } from '@/components/calls/goal/goal-provider';
+import { isUnansweredNote } from '@/lib/calls/goals';
 
 /** One-tap outcomes for a homeowner call. */
 const QUICK = ['No answer', 'Left voicemail', 'Reached — talked', 'Wrong number'];
@@ -45,7 +46,7 @@ export function ContactForm({ leadId }: { leadId: string }) {
       ref={formRef}
       action={formAction}
       onSubmit={() => {
-        bumpRef.current = goal?.bump({ key: leadId, outcome: null }) ?? null;
+        bumpRef.current = goal?.bump({ key: leadId, outcome: null, unanswered: isUnansweredNote(outcome) }) ?? null;
       }}
       className="space-y-2"
     >

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { NICHES, CUSTOM_NICHE_SLUG } from '@/lib/prospecting/catalog';
+import { PROSPECT_SOURCES } from '@/lib/prospecting/sources';
 import {
   callerIdsForSelection,
   type CallerOption,
@@ -31,7 +32,14 @@ interface Summary {
   unqualified: number;
 }
 
-export function RefreshProspectsDialog({ assignees }: { assignees: CallerOption[] }) {
+export function RefreshProspectsDialog({
+  assignees,
+  connectedSources = [],
+}: {
+  assignees: CallerOption[];
+  /** Ids of the sources whose key is set on the server. */
+  connectedSources?: string[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('form');
@@ -39,6 +47,7 @@ export function RefreshProspectsDialog({ assignees }: { assignees: CallerOption[
   const [customNiche, setCustomNiche] = useState('');
   const [callers, setCallers] = useState<NamedCallerSelection>('both');
   const [perCaller, setPerCaller] = useState(100);
+  const [sources, setSources] = useState<string[]>(connectedSources);
   const [messages, setMessages] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +86,7 @@ export function RefreshProspectsDialog({ assignees }: { assignees: CallerOption[
           customNiche: niche === CUSTOM_NICHE_SLUG ? customNiche : null,
           callerIds,
           perCaller,
+          sources: sources.length ? sources : undefined,
         }),
       });
       if (!res.ok || !res.body) {
@@ -250,13 +260,51 @@ export function RefreshProspectsDialog({ assignees }: { assignees: CallerOption[
                 </p>
               </div>
 
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium">4. Where to look</legend>
+                <ul className="space-y-1.5">
+                  {PROSPECT_SOURCES.map((src) => {
+                    const connected = connectedSources.includes(src.id);
+                    return (
+                      <li key={src.id}>
+                        <label className={`flex items-start gap-2 text-sm ${connected ? 'cursor-pointer' : 'opacity-60'}`}>
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            disabled={!connected}
+                            checked={connected && sources.includes(src.id)}
+                            onChange={(e) =>
+                              setSources((cur) => (e.target.checked ? [...cur, src.id] : cur.filter((x) => x !== src.id)))
+                            }
+                          />
+                          <span>
+                            <span className="font-medium">{src.label}</span>
+                            {connected ? null : (
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                not connected · add <code>{src.envVar}</code>
+                              </span>
+                            )}
+                            <span className="block text-xs text-muted-foreground">{src.hint}</span>
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  Sources are searched in this order until there are enough; a business found on two is added once.
+                </p>
+              </fieldset>
+
               <div className="flex justify-end gap-2 pt-2">
                 <Dialog.Close asChild>
                   <Button type="button" variant="outline">
                     Cancel
                   </Button>
                 </Dialog.Close>
-                <Button type="submit">Find New Prospects</Button>
+                <Button type="submit" disabled={connectedSources.length > 0 && sources.length === 0}>
+                  Find New Prospects
+                </Button>
               </div>
             </form>
           ) : null}

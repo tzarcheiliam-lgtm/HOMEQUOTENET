@@ -38,6 +38,18 @@ export const NICHES: Niche[] = [
   { slug: 'landscaping', label: 'Landscaping / Hardscaping Contractors', queries: ['landscaping contractor', 'hardscape contractor'], types: ['landscaper', 'contractor'] },
   { slug: 'painting', label: 'Painting Contractors', queries: ['painting contractor', 'house painter'], types: ['painter', 'contractor'] },
   { slug: 'kitchen_bath', label: 'Kitchen & Bathroom Remodeling Contractors', queries: ['kitchen remodeling contractor', 'bathroom remodeling contractor'], types: ['general_contractor', 'contractor'] },
+  { slug: 'adu', label: 'ADU Builders', queries: ['ADU builder', 'accessory dwelling unit contractor', 'backyard guest house builder'], types: ['general_contractor', 'contractor'] },
+  { slug: 'solar', label: 'Solar Installers', queries: ['solar installation company', 'solar panel contractor'], types: ['solar_energy_contractor', 'contractor'] },
+  { slug: 'flooring', label: 'Flooring Contractors', queries: ['flooring contractor', 'hardwood floor installation', 'tile installation contractor'], types: ['flooring_contractor', 'contractor'] },
+  { slug: 'windows_doors', label: 'Window & Door Contractors', queries: ['window installation contractor', 'door replacement company'], types: ['window_installation_service', 'contractor'] },
+  { slug: 'garage_doors', label: 'Garage Door Companies', queries: ['garage door installation', 'garage door repair company'], types: ['garage_door_supplier', 'contractor'] },
+  { slug: 'concrete', label: 'Concrete & Masonry Contractors', queries: ['concrete contractor', 'masonry contractor', 'driveway paving contractor'], types: ['contractor'] },
+  { slug: 'stucco_siding', label: 'Stucco & Siding Contractors', queries: ['stucco contractor', 'siding installation contractor'], types: ['contractor'] },
+  { slug: 'deck_patio', label: 'Deck & Patio Builders', queries: ['deck builder', 'patio cover contractor', 'pergola builder'], types: ['general_contractor', 'contractor'] },
+  { slug: 'foundation', label: 'Foundation & Waterproofing Contractors', queries: ['foundation repair contractor', 'waterproofing contractor'], types: ['contractor'] },
+  { slug: 'insulation', label: 'Insulation Contractors', queries: ['insulation contractor', 'attic insulation company'], types: ['contractor'] },
+  { slug: 'tree_service', label: 'Tree Service Companies', queries: ['tree service company', 'tree trimming and removal'], types: ['contractor'] },
+  { slug: 'restoration', label: 'Water & Fire Damage Restoration', queries: ['water damage restoration company', 'fire damage restoration'], types: ['contractor'] },
 ];
 
 export const CUSTOM_NICHE_SLUG = 'custom';
@@ -97,11 +109,48 @@ export function countyFor(adminArea2: string | null | undefined): string | null 
   return null;
 }
 
+/**
+ * County from a ZIP, for sources that don't name one (Yelp, the CSLB list).
+ * ZIP ranges are only an approximation of county lines, so the few ZIPs inside
+ * these ranges that belong to Orange, San Bernardino or Riverside are carved
+ * out, and a ZIP that straddles the Los Angeles / Ventura line goes to Ventura.
+ * Google names the county itself, and that always wins over this.
+ */
+const VENTURA_ZIPS = new Set([
+  '91319', '91320', '91358', '91359', '91360', '91361', '91362', '91377',
+  ...Array.from({ length: 67 }, (_, i) => String(93000 + i)).filter((z) => z >= '93001' && z <= '93066'),
+  '93094', '93099',
+]);
+const LA_ZIP_CARVE_OUTS = new Set([
+  // Orange County
+  '90620', '90621', '90622', '90623', '90624', '90630', '90631', '90632', '90680', '90720', '90721', '90740', '90742', '90743',
+  // San Bernardino / Riverside
+  '91701', '91708', '91709', '91710', '91729', '91730', '91737', '91739', '91743', '91752', '91758', '91759', '91761', '91762', '91763', '91764', '91784', '91785', '91786',
+]);
+const LA_HIGH_DESERT_ZIPS = new Set([
+  '93510', '93532', '93534', '93535', '93536', '93539', '93543', '93544', '93550', '93551', '93552', '93553', '93563', '93591',
+]);
+
+export function countyForZip(zip: string | null | undefined): string | null {
+  const z = (zip ?? '').trim().slice(0, 5);
+  if (!/^\d{5}$/.test(z)) return null;
+  if (VENTURA_ZIPS.has(z)) return 'Ventura';
+  if (LA_HIGH_DESERT_ZIPS.has(z)) return 'Los Angeles';
+  const n = Number(z);
+  const inLaRange = (n >= 90001 && n <= 90899) || (n >= 91001 && n <= 91899);
+  return inLaRange && !LA_ZIP_CARVE_OUTS.has(z) ? 'Los Angeles' : null;
+}
+
 /* ---- Query plan ------------------------------------------------------------ */
 
 export interface PlannedQuery {
   county: string;
+  /** Full text query ("pool builder in Pasadena, Los Angeles County, CA") for text-search sources. */
   text: string;
+  /** Just the phrase ("pool builder"), for sources that take a term and a place separately. */
+  term: string;
+  /** Just the place ("Pasadena, CA"), the other half of term + place. */
+  place: string;
 }
 
 /**
@@ -112,12 +161,14 @@ export interface PlannedQuery {
 export function planQueries(niche: Niche): PlannedQuery[] {
   const out: PlannedQuery[] = [];
   for (const county of TARGET_COUNTIES) {
-    for (const q of niche.queries) out.push({ county: county.name, text: `${q} in ${county.where}` });
+    for (const q of niche.queries) {
+      out.push({ county: county.name, text: `${q} in ${county.where}`, term: q, place: county.where });
+    }
   }
   for (const county of TARGET_COUNTIES) {
     for (const area of county.areas) {
       for (const q of niche.queries) {
-        out.push({ county: county.name, text: `${q} in ${area}, ${county.where}` });
+        out.push({ county: county.name, text: `${q} in ${area}, ${county.where}`, term: q, place: `${area}, CA` });
       }
     }
   }
@@ -187,7 +238,8 @@ export function qualify(
   if (b.businessStatus && b.businessStatus !== 'OPERATIONAL') return { ok: false, reason: 'closed' };
   if (!b.phone) return { ok: false, reason: 'no_phone' };
   if (!isPlausibleUsPhone(b.phone)) return { ok: false, reason: 'invalid_phone' };
-  const county = countyFor(b.adminArea2);
+  // A source that names the county decides it; one that doesn't is placed by ZIP.
+  const county = b.adminArea2 ? countyFor(b.adminArea2) : countyForZip(b.zip);
   if (!county) return { ok: false, reason: 'outside_target_counties' };
 
   const services = humanizeTypes(b.types);

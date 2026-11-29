@@ -238,3 +238,22 @@ describe('one-tap outcomes', () => {
     expect(new Set(Object.values(OUTCOME_KEYS)).size).toBe(Object.keys(OUTCOME_KEYS).length);
   });
 });
+
+describe('only conversations count on the board', () => {
+  it('skips no-answers, voicemails, wrong numbers and duplicates', async () => {
+    const { countsAsConversation } = await import('@/lib/calls/goals');
+    for (const o of ['no_answer', 'left_voicemail', 'wrong_number', 'duplicate', 'new', 'calling'] as const)
+      expect(countsAsConversation({ outcome: o })).toBe(false);
+    for (const o of ['gatekeeper', 'spoke_with_dm', 'interested', 'not_interested', 'appointment_booked'] as const)
+      expect(countsAsConversation({ outcome: o })).toBe(true);
+  });
+
+  it('reads a setter’s free-text note the same way', async () => {
+    const { countsAsConversation, isUnansweredNote } = await import('@/lib/calls/goals');
+    expect(isUnansweredNote('No answer')).toBe(true);
+    expect(isUnansweredNote('Left voicemail')).toBe(true);
+    expect(isUnansweredNote('Reached — talked')).toBe(false);
+    expect(countsAsConversation({ outcome: null, unanswered: true })).toBe(false);
+    expect(countsAsConversation({ outcome: null })).toBe(true);
+  });
+});

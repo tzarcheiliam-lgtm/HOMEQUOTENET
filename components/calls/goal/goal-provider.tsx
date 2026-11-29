@@ -15,6 +15,7 @@ import { DM_REACHED_OUTCOMES } from '@/lib/calls/constants';
 import {
   COMBO_THRESHOLD,
   DEDUPE_WINDOW_MS,
+  countsAsConversation,
   milestoneCrossed,
   milestoneMessage,
   tierFor,
@@ -31,7 +32,8 @@ import { celebrate, Celebrations } from './celebrations';
  * the number moves before the next prospect loads. A fresh snapshot (any
  * server re-render after the save) replaces the optimistic bumps; a failed
  * save reverts its bump. Repeat logs on the same prospect within 60 seconds
- * are not counted, exactly as the server counts them.
+ * are not counted, exactly as the server counts them. Only conversations
+ * count: a no-answer or voicemail leaves the number where it is.
  */
 
 interface Bump {
@@ -39,6 +41,8 @@ interface Bump {
   key: string;
   outcome: ProspectDisposition | null;
   at: number;
+  /** A conversation: moves the count. No-answers are tracked only for the combo. */
+  counted: boolean;
 }
 
 export interface PowerSession {
@@ -55,7 +59,7 @@ interface GoalContextValue {
   tier: GoalTier;
   week: GoalSnapshot['week'];
   /** Record a call the moment it is submitted. Returns a token, or null if it will not count. */
-  bump: (call: { key: string; outcome: ProspectDisposition | null }) => number | null;
+  bump: (call: { key: string; outcome: ProspectDisposition | null; unanswered?: boolean }) => number | null;
   revert: (token: number | null) => void;
   power: PowerSession | null;
   startPower: () => void;
@@ -129,7 +133,7 @@ export function GoalProvider({
     setAutoDialState(readJson<boolean>('local', AUTODIAL_KEY) === true);
   }, []);
 
-  const count = snapshot.today + bumps.length;
+  const count = snapshot.today + bumps.filter((b) => b.counted).length;
   let combo = snapshot.combo;
   for (const b of bumps) if (b.outcome !== null) combo = isDm(b.outcome) ? combo + 1 : 0;
   const bookedToday = snapshot.bookedToday + bumps.filter((b) => b.outcome === 'appointment_booked').length;
@@ -138,17 +142,21 @@ export function GoalProvider({
   const live = useRef({ count, combo, goal: snapshot.goal, bumps, recent: snapshot.recent, snapshot });
   live.current = { count, combo, goal: snapshot.goal, bumps, recent: snapshot.recent, snapshot };
 
-  const bump = useCallback<GoalContextValue['bump']>(({ key, outcome }) => {
+  const bump = useCallback<GoalContextValue['bump']>(({ key, outcome, unanswered }) => {
     const now = Date.now();
     const { count: prev, combo: prevCombo, goal, bumps: current, recent } = live.current;
+    const counted = countsAsConversation({ outcome, unanswered });
     const seen = [
       ...recent.filter((r) => r.key === key).map((r) => Date.parse(r.at)),
-      ...current.filter((b) => b.key === key).map((b) => b.at),
+      ...current.filter((b) => b.key === key && b.counted).map((b) => b.at),
     ];
-    if (seen.some((t) => now - t < DEDUPE_WINDOW_MS)) return null;
+    if (counted && seen.some((t) => now - t < DEDUPE_WINDOW_MS)) return null;
 
     const token = tokenRef.current++;
-    setBumps((list) => [...list, { token, key, outcome, at: now }]);
+    setBumps((list) => [...list, { token, key, outcome, at: now, counted }]);
+
+    // No-answer, voicemail, wrong number: logged, but nothing moves or celebrates.
+    if (!counted) return token;
 
     const next = prev + 1;
     const nextCombo = outcome === null ? prevCombo : isDm(outcome) ? prevCombo + 1 : 0;

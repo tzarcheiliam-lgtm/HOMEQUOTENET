@@ -1,5 +1,5 @@
 import type { ProspectDisposition } from '@/lib/types';
-import { DM_REACHED_OUTCOMES } from './constants';
+import { CONVERSATION_OUTCOMES, DM_REACHED_OUTCOMES } from './constants';
 
 /**
  * The daily call goal, defined once: what counts as a call, pace, streaks,
@@ -30,6 +30,23 @@ export interface CallEvent {
   /** Cold-call outcome; null for a homeowner contact attempt (free text). */
   outcome: ProspectDisposition | null;
   source: 'prospect' | 'lead';
+  /** Homeowner contact attempt whose note says nobody picked up. */
+  unanswered?: boolean;
+}
+
+/**
+ * Only conversations count on the board. A no-answer or voicemail is still
+ * logged (the log is the record, and the contact rate needs every attempt),
+ * but it does not move the daily goal, streak, bests or team board.
+ */
+export function countsAsConversation(e: Pick<CallEvent, 'outcome' | 'unanswered'>): boolean {
+  if (e.outcome) return CONVERSATION_OUTCOMES.includes(e.outcome);
+  return !e.unanswered;
+}
+
+/** A setter's free-text contact note ("No answer", "Left voicemail"...) that is not a conversation. */
+export function isUnansweredNote(text: string | null | undefined): boolean {
+  return /no answer|voicemail|wrong number|didn.?t pick|not reached/i.test(text ?? '');
 }
 
 export function clampGoal(n: unknown): number {

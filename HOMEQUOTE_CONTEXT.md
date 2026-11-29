@@ -165,7 +165,7 @@ auth callback route handler).
 - `/app/lead-intake`, `/app/audit` (admin)
 
 ### API (`app/api/**`, route handlers, not Server Actions)
-- `POST /api/calls/refresh` — triggers a Refresh Prospects run (Google Places)
+- `POST /api/calls/refresh` — triggers a Refresh Prospects run (Google Maps and/or Yelp; body `sources` optional)
 - `GET/POST /api/funnels/[slug]/session`, `POST /api/funnels/[slug]/booking` —
   funnel session state + booking confirmation callback
 - `POST /api/funnels/deliver` — cron-style delivery worker for funnel-captured
@@ -307,7 +307,8 @@ Lives at `/app/calls` (admin/caller/setter).
   comes back, or `failed` with the provider error; never marked sent on a
   failed request.
 - `lib/prospecting/` — `catalog.ts` (niche/category catalog), `google-places.ts`
-  (Places API v1 client), `run.ts` (Refresh Prospects run: dedupe, batching,
+  (Places API v1 client), `yelp.ts` (Yelp Fusion client), `sources.ts` (source list + which have a key),
+  `cslb.ts` (CSLB license list → call list), `run.ts` (Refresh Prospects run: dedupe, batching,
   assignment to active admin/caller profiles).
 - `lib/calls/` — `rules.ts` (disposition/outcome rules, required fields per
   outcome, do-not-call enforcement), `metrics.ts` (caller metrics defined
@@ -1238,7 +1239,7 @@ Tool problems (unknown model, bad aspect ratio, kie.ai errors) come back as `isE
 ## 34. Daily call goal, one-tap calling and stats (migration 0060, 2026-10-27; applied to production 2026-10-27)
 Makes cold calling (`/app/calls`) and setters' homeowner calling (`/app/leads`) feel like a game you keep playing. Plan: `docs/calling-dopamine-plan.md`.
 
-**What counts as a call.** Rows in either log, filtered by user: `prospect_call_attempts.caller_id` and `lead_activities` with `type='contact_attempt'` by `actor_id`. Repeat logs on the same prospect/lead within 60s count once (`dedupeEvents`). Days, pace and streaks use the Los Angeles day, and pace measures against the 8:00–17:00 workday. All of this is pure, tested logic in `lib/calls/goals.ts` (`tests/calls-goals.test.ts`).
+**What counts as a call (updated 2026-11-29: conversations only).** Rows in either log, filtered by user, **where someone actually answered**: a cold-call outcome with `conversation: true` in `DISPOSITIONS` (gatekeeper, any decision-maker outcome, not interested, do not call) or a setter contact note that isn't "no answer / voicemail / wrong number" (`isUnansweredNote`). No answer, left voicemail, wrong number and duplicate are still logged (the Call logs page keeps every attempt; its Outcome filter has "Conversations only") but do **not** move the daily goal, HUD, streak, bests, badges or team board. `loadEvents` returns `{all, counted}` per user: `counted` feeds the board; `all` feeds the contact-rate funnel (it needs every attempt as the denominator) and the combo. The HUD's optimistic `bump()` follows the same rule (`countsAsConversation`). Originally: rows in either log, filtered by user: `prospect_call_attempts.caller_id` and `lead_activities` with `type='contact_attempt'` by `actor_id`. Repeat logs on the same prospect/lead within 60s count once (`dedupeEvents`). Days, pace and streaks use the Los Angeles day, and pace measures against the 8:00–17:00 workday. All of this is pure, tested logic in `lib/calls/goals.ts` (`tests/calls-goals.test.ts`).
 
 **Data.** `lib/data/call-stats.ts` reads through the **service role, always filtered to an explicit user id**. The reason: call-attempt RLS only shows attempts on prospects a caller still holds, so reassigning a prospect would otherwise erase calls from their goal. Who may see whose numbers is decided by the pages:
 - Your own: everyone.
@@ -1700,3 +1701,10 @@ Like the "SMS vs iMessage" pattern: instead of a cold first text, ask permission
 - **Bridge** (`claim_sms_outbound` now also returns `attachment_path`, `attachment_mime`, `send_after`; `claimOutbound` sorts by `send_after` and swaps the path for a 15-minute signed download URL; unreadable file → that message fails, never a blank text). `bridge.mjs` sends header `x-bridge-version: 2`; older bridges get no voice notes (those messages fail with "The Mac bridge is out of date…"). It downloads to `BRIDGE_MEDIA_DIR` (default `~/Pictures/HomeQuote Bridge`: recent macOS only lets AppleScript send files Messages can read from there), converts to AAC `.m4a` with `afconvert`, sends with `send (POSIX file …)`, then the text body if any; staged files are deleted after an hour. It arrives as an inline-playable audio message; Apple only draws the native waveform "audio message" bubble for recordings made in Messages itself, so it may look slightly different from a hand-recorded memo.
 - **Owner setup**: (1) apply `0078_sms_voice_notes.sql`; (2) update the Mac bridge (`git pull`, restart it / `launchctl unload && load`); (3) `/app/texting` → Voice note → record or upload, Turn on; for each contractor, the voice note card on its contractor page. Needs `BOOKING_TICKET_SECRET` (or the service role key) for the link.
 - **Tests**: `tests/sms-voice-note.test.ts` (wording, yes detection, grant signing/tamper/expiry, brief, prompt block, start/yes/pending/no flows, bridge claim order + old bridge, visit + call booking from the link, taken / invalid / closed / already booked, day-before reminder), `tests/migration-plan.test.ts`.
+
+## 50. More prospect sources + conversations-only board (2026-11-29, NO migration)
+- **Board counts conversations only**: see §34 "What counts as a call". `DISPOSITIONS[].conversation` (constants.ts) decides; `countsAsConversation` / `isUnansweredNote` (goals.ts) apply it to both logs. Tests: `tests/calls-goals.test.ts`, `tests/call-stats-db.test.ts`.
+- **Refresh Prospects now searches several sources** (`lib/prospecting/sources.ts`): Google Maps (`GOOGLE_PLACES_API_KEY`) and Yelp (`YELP_API_KEY`, `lib/prospecting/yelp.ts`, Fusion Business Search, 2 pages of 50 per query). The dialog's "Where to look" checkboxes are disabled for a source with no key. `runRefresh` takes `sources` (default: every connected one), searches them in order until it has enough, and one source failing (bad key, quota) only skips that source when others remain. The same business on two sources is added once (phone, domain, name + city). `prospect_refresh_runs.provider` holds the sources used, comma-joined; each prospect keeps its own `external_source`. Yelp gives no county or website: `qualify()` places a result by ZIP (`countyForZip`, LA + Ventura only, Orange / San Bernardino / Riverside ZIPs carved out) when the source names no county; Google's own county always wins.
+- **11 → 24 niches** (ADU, solar, flooring, windows & doors, garage doors, concrete & masonry, stucco & siding, deck & patio, foundation, insulation, tree service, restoration).
+- **CSLB license list** (free, official): download "License Master" CSV from cslb.ca.gov/onlineservices/dataportal/ContractorList, then `npx tsx scripts/cslb-to-prospects.ts <file> --niche=roofing [--county=Ventura]` writes a CSV (active licenses with a phone, by trade classification and ZIP county) that `scripts/import-prospects.ts` dedupes and loads (it now also reads a `niche` column). Header names are matched loosely; a file without the expected columns fails with the headers it found. Written from the board's published column names, **not yet run against the real file**.
+- Tests: `tests/prospecting-sources.test.ts`, `tests/prospecting-run-db.test.ts`.
