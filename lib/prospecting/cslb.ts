@@ -64,7 +64,8 @@ export function findColumns(headers: string[]): { ok: true; cols: Columns } | { 
     return null;
   };
   const name = pick('businessname', 'name');
-  const phone = pick('busphone', 'businessphone', 'phone');
+  const phone = pick('businessphone', 'busphone', 'phone');
+  // Real header is "Classifications(s)", which norm() turns into "classificationss".
   const classes = pick('classifications', 'classification');
   if (!name || !phone || !classes) {
     return {
@@ -83,9 +84,9 @@ export function findColumns(headers: string[]): { ok: true; cols: Columns } | { 
     cols: {
       license: pick('licenseno', 'licensenumber'),
       name,
-      address: pick('busaddr1', 'busaddress'),
-      city: pick('buscity'),
-      zip: pick('buszipcode', 'buszip'),
+      address: pick('mailingaddress', 'busaddr1', 'busaddress'),
+      city: pick('city', 'buscity'),
+      zip: pick('zipcode', 'buszipcode', 'buszip'),
       phone,
       status: pick('primarystatus', 'status'),
       classes,
@@ -93,7 +94,7 @@ export function findColumns(headers: string[]): { ok: true; cols: Columns } | { 
   };
 }
 
-/** "B|C10|C-20" → ["B", "C10", "C20"]. */
+/** "A| B| C10| C-20" (real format: pipe plus space) → ["A", "B", "C10", "C20"]. */
 export function parseClasses(raw: string): string[] {
   return raw
     .split(/[|;,/]/)
@@ -101,9 +102,13 @@ export function parseClasses(raw: string): string[] {
     .filter(Boolean);
 }
 
-/** A renewed or still-renewable license; anything marked expired, cancelled, revoked or suspended is not worth a call. */
+/**
+ * A renewed or still-renewable license in good standing. The real PrimaryStatus
+ * values are "CLEAR" or abbreviated suspensions ("Contr Bond Susp", "Work Comp Susp",
+ * "SOS Suspension"...), so match "susp" rather than "suspend".
+ */
 export function isActiveStatus(status: string | null | undefined): boolean {
-  return !/expired|cancel|revok|suspend|inactive|delinquen/i.test(status ?? '');
+  return !/expired|cancel|revok|susp|inactive|delinquen/i.test(status ?? '');
 }
 
 export interface CslbOptions {

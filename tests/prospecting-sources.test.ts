@@ -81,14 +81,15 @@ describe('sources', () => {
 });
 
 describe('CSLB license list', () => {
+  // Header and value formats copied from the real License Master download (columns trimmed to the ones that matter).
   const csv = [
-    'LicenseNo,BusinessName,BUS-Addr-1,BUS-City,BUS-Zip Code,BUS-Phone,PrimaryStatus,Classifications(s)',
-    '1001,"Sunny Roofing, Inc.",12 Main,Pasadena,91101,(626) 555-0142,CLEAR,C39|B',
-    '1002,Cheap Plumbing,5 Oak,Ventura,93003,(805) 555-0188,CLEAR,C36',
-    '1003,Orange Roofers,9 Elm,Cypress,90630,(714) 555-0142,CLEAR,C39',
-    '1004,Old Roofing Co,1 Elm,Burbank,91502,(818) 555-0111,EXPIRED,C39',
-    '1005,No Phone Roofing,1 Elm,Burbank,91502,,CLEAR,C39',
-    '1006,Valley Roof,3 Elm,Camarillo,93010,(805) 555-0199,CLEAR,C-39',
+    'LicenseNo,LastUpdate,BusinessName,BUS-NAME-2,FullBusinessName,MailingAddress,City,State,County,ZIPCode,country,BusinessPhone,BusinessType,PrimaryStatus,SecondaryStatus,Classifications(s)',
+    '1001,11/25/2026,"Sunny Roofing, Inc.",,,12 Main,Pasadena,CA,Los Angeles,91101,,(626) 555 0142,Corporation,CLEAR,,C39| B',
+    '1002,11/25/2026,Cheap Plumbing,,,5 Oak,Ventura,CA,Ventura,93003,,(805) 555 0188,Sole Owner,CLEAR,,C36',
+    '1003,11/25/2026,Orange Roofers,,,9 Elm,Cypress,CA,Orange,90630,,(714) 555 0142,Corporation,CLEAR,,C39',
+    '1004,11/25/2026,Old Roofing Co,,,1 Elm,Burbank,CA,Los Angeles,91502,,(818) 555 0111,Corporation,Contr Bond Susp,,C39',
+    '1005,11/25/2026,No Phone Roofing,,,1 Elm,Burbank,CA,Los Angeles,91502,,,Corporation,CLEAR,,C39',
+    '1006,11/25/2026,Valley Roof,,,3 Elm,Camarillo,CA,Ventura,930108015,,(805) 555 0199,Sole Owner,CLEAR,,C-39',
   ].join('\n');
   const records = parseCsv(csv);
 
@@ -110,7 +111,7 @@ describe('CSLB license list', () => {
     const r = convertCslb(records, { niche: 'roofing' });
     if (!r.ok) throw new Error('expected ok');
     const back = parseCsv(toCsv(r.rows));
-    expect(back[0]).toMatchObject({ company_name: 'Sunny Roofing, Inc.', phone: '(626) 555-0142', niche: 'Roofing Contractors' });
+    expect(back[0]).toMatchObject({ company_name: 'Sunny Roofing, Inc.', phone: '(626) 555 0142', niche: 'Roofing Contractors' });
   });
 
   it('explains a file that is not the license master', () => {
@@ -122,9 +123,10 @@ describe('CSLB license list', () => {
   });
 
   it('parses classification codes and statuses', () => {
-    expect(parseClasses('B|C-10|c20')).toEqual(['B', 'C10', 'C20']);
+    expect(parseClasses('A| B| C-10|c20')).toEqual(['A', 'B', 'C10', 'C20']);
     expect(isActiveStatus('CLEAR')).toBe(true);
     expect(isActiveStatus('Expired')).toBe(false);
+    for (const s of ['Contr Bond Susp', 'Work Comp Susp', 'SOS Suspension', 'Susp - No Qualifier']) expect(isActiveStatus(s)).toBe(false);
     expect(isActiveStatus(null)).toBe(true);
   });
 });
