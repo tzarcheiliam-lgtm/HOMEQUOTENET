@@ -77,7 +77,7 @@ export async function listAssignees(supabase: SupabaseClient): Promise<CallerOpt
 }
 
 /** The whole history: every prospect ever, archived or not, any status. */
-async function loadExistingKeys(supabase: SupabaseClient): Promise<ExistingKeys> {
+export async function loadExistingKeys(supabase: SupabaseClient): Promise<ExistingKeys> {
   const keys: ExistingKeys = {
     phones: new Set(),
     domains: new Set(),

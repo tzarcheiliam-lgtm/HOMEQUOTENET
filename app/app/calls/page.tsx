@@ -19,6 +19,7 @@ import { ProspectFilters } from '@/components/calls/prospect-filters';
 import { ProspectsTable } from '@/components/calls/prospects-table';
 import { Pagination } from '@/components/calls/pagination';
 import { RefreshProspectsDialog } from '@/components/calls/refresh-prospects-dialog';
+import { ImportListDialog } from '@/components/calls/import-list-dialog';
 import { configuredSources } from '@/lib/prospecting/sources';
 import type { ProspectDisposition } from '@/lib/types';
 import { contextFrom, contextQuery } from '@/lib/calls/context';
@@ -102,6 +103,7 @@ export default async function CallsPage({
         {isAdmin ? (
           <>
             <RefreshProspectsDialog assignees={callers} connectedSources={configuredSources().map((x) => x.id)} />
+            <ImportListDialog assignees={callers} />
             <Link href="/app/calls/new" className={cn(buttonVariants(), 'max-lg:hidden')}>
               <Plus className="size-4" aria-hidden="true" /> Add prospect
             </Link>

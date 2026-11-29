@@ -313,15 +313,38 @@ export function keyNameCity(name: string, city: string | null): string {
  * business so a second copy inside the same run is caught too.
  */
 export function isDuplicate(p: QualifiedProspect, seen: ExistingKeys): boolean {
-  const ext = `${p.external_source}:${p.external_id}`;
+  return isDuplicateKeys(
+    {
+      company_name: p.company_name,
+      city: p.city,
+      phone_e164: p.phone_e164,
+      website_domain: p.website_domain,
+      external: `${p.external_source}:${p.external_id}`,
+    },
+    seen
+  );
+}
+
+/** The identity fields every prospect source (API or CSV) can supply. */
+export interface DuplicateProbe {
+  company_name: string;
+  city: string | null;
+  phone_e164: string | null;
+  website_domain: string | null;
+  /** `source:id` for sourced listings; CSV rows have none. */
+  external?: string | null;
+}
+
+/** Same check as isDuplicate, for anything that is not a QualifiedProspect (e.g. an uploaded CSV row). */
+export function isDuplicateKeys(p: DuplicateProbe, seen: ExistingKeys): boolean {
   const nc = keyNameCity(p.company_name, p.city);
   const dup =
-    seen.external.has(ext) ||
-    seen.phones.has(p.phone_e164) ||
+    (!!p.external && seen.external.has(p.external)) ||
+    (!!p.phone_e164 && seen.phones.has(p.phone_e164)) ||
     (!!p.website_domain && seen.domains.has(p.website_domain)) ||
     (!!p.city && seen.nameCity.has(nc));
-  seen.external.add(ext);
-  seen.phones.add(p.phone_e164);
+  if (p.external) seen.external.add(p.external);
+  if (p.phone_e164) seen.phones.add(p.phone_e164);
   if (p.website_domain) seen.domains.add(p.website_domain);
   if (p.city) seen.nameCity.add(nc);
   return dup;
