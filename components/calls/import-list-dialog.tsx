@@ -7,11 +7,8 @@ import { Upload, X, Loader2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  callerIdsForSelection,
-  type CallerOption,
-  type NamedCallerSelection,
-} from '@/lib/calls/callers';
+import type { CallerOption } from '@/lib/calls/callers';
+import { AssigneePicker, splitLine } from './assignee-picker';
 
 /**
  * "Import list": upload a prospect CSV, pick who gets them and how many, and
@@ -37,7 +34,7 @@ export function ImportListDialog({ assignees }: { assignees: CallerOption[] }) {
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('form');
   const [file, setFile] = useState<File | null>(null);
-  const [callers, setCallers] = useState<NamedCallerSelection>('both');
+  const [callers, setCallers] = useState<string[]>([]);
   const [perCaller, setPerCaller] = useState(100);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,11 +63,8 @@ export function ImportListDialog({ assignees }: { assignees: CallerOption[] }) {
       if (file.size > MAX_BYTES) {
         throw new Error('That file is over 4 MB. Split it into smaller files and import them one at a time.');
       }
-      const callerIds = callerIdsForSelection(assignees, callers);
-      const expectedCount = callers === 'both' ? 2 : 1;
-      if (callerIds.length !== expectedCount) {
-        throw new Error('Liam or Nadav is not available as an active call assignee. Refresh the page and try again.');
-      }
+      const callerIds = callers.filter((id) => assignees.some((a) => a.id === id));
+      if (callerIds.length === 0) throw new Error('Pick who gets these prospects.');
       const body = new FormData();
       body.set('file', file);
       body.set('callerIds', JSON.stringify(callerIds));
@@ -145,38 +139,10 @@ export function ImportListDialog({ assignees }: { assignees: CallerOption[] }) {
                 </p>
               </div>
 
-              <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">2. Choose caller</legend>
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      ['liam', 'Liam'],
-                      ['nadav', 'Nadav'],
-                      ['both', 'Both'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label
-                      key={value}
-                      className={`inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
-                        callers === value ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="il-callers"
-                        value={value}
-                        checked={callers === value}
-                        onChange={() => setCallers(value)}
-                        className="sr-only"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <AssigneePicker assignees={assignees} selected={callers} onChange={setCallers} legend="2. Who gets them" />
 
               <div className="space-y-1.5">
-                <Label htmlFor="il-count">3. Number of prospects (per caller)</Label>
+                <Label htmlFor="il-count">3. Number of prospects (per person)</Label>
                 <Input
                   id="il-count"
                   type="number"
@@ -188,9 +154,7 @@ export function ImportListDialog({ assignees }: { assignees: CallerOption[] }) {
                   className="w-32"
                 />
                 <p className="text-xs text-muted-foreground">
-                  {callers === 'both'
-                    ? `${perCaller} each for Liam and Nadav — no company goes to both.`
-                    : `${perCaller} new prospects.`}{' '}
+                  {splitLine(assignees, callers, perCaller)}{' '}
                   Anything already in your prospect history, or without a phone number, is skipped. Rows past this
                   number are left out; import the same file again later to add more.
                 </p>
@@ -202,7 +166,7 @@ export function ImportListDialog({ assignees }: { assignees: CallerOption[] }) {
                     Cancel
                   </Button>
                 </Dialog.Close>
-                <Button type="submit" disabled={!file || perCaller < 1}>
+                <Button type="submit" disabled={!file || perCaller < 1 || callers.length === 0}>
                   Import
                 </Button>
               </div>

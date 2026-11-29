@@ -10,11 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { NICHES, CUSTOM_NICHE_SLUG } from '@/lib/prospecting/catalog';
 import { PROSPECT_SOURCES } from '@/lib/prospecting/sources';
-import {
-  callerIdsForSelection,
-  type CallerOption,
-  type NamedCallerSelection,
-} from '@/lib/calls/callers';
+import type { CallerOption } from '@/lib/calls/callers';
+import { AssigneePicker, splitLine } from './assignee-picker';
 
 /**
  * "Refresh Prospects": pick a niche, who gets them and how many, then watch
@@ -45,7 +42,7 @@ export function RefreshProspectsDialog({
   const [phase, setPhase] = useState<Phase>('form');
   const [niche, setNiche] = useState(NICHES[0].slug);
   const [customNiche, setCustomNiche] = useState('');
-  const [callers, setCallers] = useState<NamedCallerSelection>('both');
+  const [callers, setCallers] = useState<string[]>([]);
   const [perCaller, setPerCaller] = useState(100);
   const [sources, setSources] = useState<string[]>(connectedSources);
   const [messages, setMessages] = useState<string[]>([]);
@@ -73,11 +70,8 @@ export function RefreshProspectsDialog({
     setMessages([]);
     setError(null);
     try {
-      const callerIds = callerIdsForSelection(assignees, callers);
-      const expectedCount = callers === 'both' ? 2 : 1;
-      if (callerIds.length !== expectedCount) {
-        throw new Error('Liam or Nadav is not available as an active call assignee. Refresh the page and try again.');
-      }
+      const callerIds = callers.filter((id) => assignees.some((a) => a.id === id));
+      if (callerIds.length === 0) throw new Error('Pick who gets these prospects.');
       const res = await fetch('/api/calls/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -210,38 +204,10 @@ export function RefreshProspectsDialog({
                 ) : null}
               </div>
 
-              <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">2. Choose caller</legend>
-                <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      ['liam', 'Liam'],
-                      ['nadav', 'Nadav'],
-                      ['both', 'Both'],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <label
-                      key={value}
-                      className={`inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm ${
-                        callers === value ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="callers"
-                        value={value}
-                        checked={callers === value}
-                        onChange={() => setCallers(value)}
-                        className="sr-only"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <AssigneePicker assignees={assignees} selected={callers} onChange={setCallers} legend="2. Who gets them" />
 
               <div className="space-y-1.5">
-                <Label htmlFor="rp-count">3. Number of prospects (per caller)</Label>
+                <Label htmlFor="rp-count">3. Number of prospects (per person)</Label>
                 <Input
                   id="rp-count"
                   type="number"
@@ -253,9 +219,7 @@ export function RefreshProspectsDialog({
                   className="w-32"
                 />
                 <p className="text-xs text-muted-foreground">
-                  {callers === 'both'
-                    ? `${perCaller} each for Liam and Nadav — no company goes to both.`
-                    : `${perCaller} new prospects.`}{' '}
+                  {splitLine(assignees, callers, perCaller)}{' '}
                   Anything already in your prospect history is skipped.
                 </p>
               </div>
@@ -302,7 +266,7 @@ export function RefreshProspectsDialog({
                     Cancel
                   </Button>
                 </Dialog.Close>
-                <Button type="submit" disabled={connectedSources.length > 0 && sources.length === 0}>
+                <Button type="submit" disabled={callers.length === 0 || (connectedSources.length > 0 && sources.length === 0)}>
                   Find New Prospects
                 </Button>
               </div>

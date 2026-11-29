@@ -19,7 +19,7 @@ export const maxDuration = 120;
 const bodySchema = z.object({
   nicheSlug: z.string().min(1),
   customNiche: z.string().max(80).optional().nullable(),
-  callerIds: z.array(z.string().uuid()).min(1).max(2),
+  callerIds: z.array(z.string().uuid()).min(1).max(10),
   perCaller: z.number().int().min(1).max(MAX_PER_CALLER),
   sources: z.array(z.enum(['google_places', 'yelp'])).max(5).optional(),
 });

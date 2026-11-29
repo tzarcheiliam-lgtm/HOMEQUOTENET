@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const fieldsSchema = z.object({
-  callerIds: z.array(z.string().uuid()).min(1, 'Choose who gets these prospects.').max(2),
+  callerIds: z.array(z.string().uuid()).min(1, 'Choose who gets these prospects.').max(10),
   perCaller: z.number().int().min(1).max(MAX_PER_CALLER),
 });
 
