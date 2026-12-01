@@ -53,10 +53,10 @@ const id = { admin: '00000000-0000-4000-8000-0000000000a1', caller: '00000000-00
 let db: PGlite;
 let run: typeof import('@/lib/prospecting/run');
 
-async function refresh(sources?: string[]) {
+async function refresh(sources?: string[], markets?: string[]) {
   const events: Record<string, unknown>[] = [];
   const me = { id: id.admin, role: 'admin' } as unknown as Profile;
-  await run.runRefresh(fakeSupabase(db) as never, me, { nicheSlug: 'roofing', callerIds: [id.caller], perCaller: 10, sources }, (e) => {
+  await run.runRefresh(fakeSupabase(db) as never, me, { nicheSlug: 'roofing', callerIds: [id.caller], perCaller: 10, sources, markets }, (e) => {
     events.push(e);
   });
   return events;
@@ -99,5 +99,16 @@ describe('runRefresh with several sources', () => {
     const after = await refresh(['google_places', 'yelp']);
     expect(after.find((e) => e.type === 'done')).toMatchObject({ added: 0 });
     expect(after.some((e) => e.type === 'progress' && String(e.message).includes('Google Maps'))).toBe(false);
+  });
+
+  it('searches only the chosen markets and records them on the run', async () => {
+    h.keys.google = true;
+    h.googleCalls = 0; // Google hands back the Burbank (LA) roofer again
+    const events = await refresh(['google_places'], ['seattle']);
+    // Burbank is not in the Seattle area: nothing added, and the progress names Washington counties.
+    expect(events.find((e) => e.type === 'done')).toMatchObject({ added: 0 });
+    expect(events.some((e) => e.type === 'progress' && String(e.message).includes('King County, WA'))).toBe(true);
+    const { rows } = await db.query<{ counties: string[] }>(`select counties from public.prospect_refresh_runs order by started_at desc limit 1`);
+    expect(rows[0].counties).toEqual(['King, WA', 'Snohomish, WA', 'Pierce, WA']);
   });
 });

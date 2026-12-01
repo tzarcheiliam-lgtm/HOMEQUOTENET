@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { NICHES, CUSTOM_NICHE_SLUG } from '@/lib/prospecting/catalog';
+import { NICHES, CUSTOM_NICHE_SLUG, MARKETS, DEFAULT_MARKETS, hoursAheadOfLA } from '@/lib/prospecting/catalog';
 import { PROSPECT_SOURCES } from '@/lib/prospecting/sources';
 import type { CallerOption } from '@/lib/calls/callers';
 import { AssigneePicker, splitLine } from './assignee-picker';
@@ -45,6 +45,7 @@ export function RefreshProspectsDialog({
   const [callers, setCallers] = useState<string[]>([]);
   const [perCaller, setPerCaller] = useState(100);
   const [sources, setSources] = useState<string[]>(connectedSources);
+  const [markets, setMarkets] = useState<string[]>(DEFAULT_MARKETS);
   const [messages, setMessages] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +82,7 @@ export function RefreshProspectsDialog({
           callerIds,
           perCaller,
           sources: sources.length ? sources : undefined,
+          markets: MARKETS.map((m) => m.slug).filter((m) => markets.includes(m)),
         }),
       });
       if (!res.ok || !res.body) {
@@ -159,7 +161,7 @@ export function RefreshProspectsDialog({
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
                 {phase === 'form'
-                  ? 'Source real contractor businesses in Los Angeles and Ventura County and add them to the call list.'
+                  ? 'Source real contractor businesses from Google Maps in the markets you pick and add them to the call list.'
                   : phase === 'running'
                     ? `Sourcing ${nicheLabel}. This can take a minute.`
                     : phase === 'done'
@@ -225,7 +227,40 @@ export function RefreshProspectsDialog({
               </div>
 
               <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium">4. Where to look</legend>
+                <legend className="text-sm font-medium">4. Markets</legend>
+                <div className="flex flex-wrap gap-2">
+                  {MARKETS.map((m) => {
+                    const on = markets.includes(m.slug);
+                    const ahead = hoursAheadOfLA(m.timeZone);
+                    return (
+                      <label
+                        key={m.slug}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
+                          on ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => setMarkets((cur) => (on ? cur.filter((x) => x !== m.slug) : [...cur, m.slug]))}
+                          className="sr-only"
+                        />
+                        {m.label}
+                        {ahead > 0 ? (
+                          <span className={`text-xs ${on ? 'opacity-80' : 'text-muted-foreground'}`}>+{ahead}h</span>
+                        ) : null}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Searched in this order until there are enough, so when one market is all duplicates the run moves on
+                  to the next. +1h / +2h = ahead of LA, so call them earlier in your day.
+                </p>
+              </fieldset>
+
+              <fieldset className="space-y-1.5">
+                <legend className="text-sm font-medium">5. Where to look</legend>
                 <ul className="space-y-1.5">
                   {PROSPECT_SOURCES.map((src) => {
                     const connected = connectedSources.includes(src.id);
@@ -266,7 +301,7 @@ export function RefreshProspectsDialog({
                     Cancel
                   </Button>
                 </Dialog.Close>
-                <Button type="submit" disabled={callers.length === 0 || (connectedSources.length > 0 && sources.length === 0)}>
+                <Button type="submit" disabled={callers.length === 0 || markets.length === 0 || (connectedSources.length > 0 && sources.length === 0)}>
                   Find New Prospects
                 </Button>
               </div>

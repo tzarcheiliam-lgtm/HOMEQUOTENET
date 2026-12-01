@@ -74,6 +74,8 @@ export function resolveNiche(slug: string, customText?: string | null): Niche | 
 
 export interface County {
   name: string; // as stored in contractor_prospects.county
+  /** Two-letter state, stored in contractor_prospects.state; also checked against Google's state. */
+  state: string;
   /** Text appended to queries; anchors the search geographically. */
   where: string;
   /** Sub-areas searched in turn so one county can yield well over 60 listings. */
@@ -82,31 +84,218 @@ export interface County {
   matches: string[];
 }
 
-export const TARGET_COUNTIES: County[] = [
+const county = (name: string, state: string, areas: string[]): County => ({
+  name,
+  state,
+  where: `${name} County, ${state}`,
+  areas,
+  matches: [`${name} County`],
+});
+
+/**
+ * Where Find New Prospects searches. Each market is a few counties with the
+ * cities inside them; a run searches the chosen markets in this order until it
+ * has enough, so once Los Angeles is all duplicates it carries on into the
+ * next market instead of coming back empty. Same Google search everywhere.
+ */
+export interface Market {
+  slug: string;
+  label: string;
+  counties: County[];
+  /** The market's clock, for the "their local time" note when it isn't Pacific. */
+  timeZone: string;
+}
+
+export const MARKETS: Market[] = [
   {
-    name: 'Los Angeles',
-    where: 'Los Angeles County, CA',
-    areas: [
-      'San Fernando Valley', 'West Los Angeles', 'South Bay', 'Pasadena', 'Santa Clarita',
-      'Long Beach', 'Glendale', 'Torrance', 'Burbank', 'Santa Monica', 'Downey', 'Pomona',
+    slug: 'la_ventura',
+    label: 'Los Angeles + Ventura',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('Los Angeles', 'CA', [
+        'San Fernando Valley', 'West Los Angeles', 'South Bay', 'Pasadena', 'Santa Clarita',
+        'Long Beach', 'Glendale', 'Torrance', 'Burbank', 'Santa Monica', 'Downey', 'Pomona',
+        'Malibu', 'Calabasas', 'Agoura Hills', 'Encino', 'Woodland Hills', 'Northridge', 'Whittier',
+        'West Covina', 'Arcadia', 'Claremont', 'Lancaster', 'Palmdale', 'Palos Verdes', 'Culver City',
+      ]),
+      county('Ventura', 'CA', ['Thousand Oaks', 'Simi Valley', 'Oxnard', 'Ventura', 'Camarillo', 'Moorpark', 'Westlake Village', 'Ojai', 'Newbury Park']),
     ],
-    matches: ['Los Angeles County'],
   },
   {
-    name: 'Ventura',
-    where: 'Ventura County, CA',
-    areas: ['Thousand Oaks', 'Simi Valley', 'Oxnard', 'Ventura', 'Camarillo', 'Moorpark'],
-    matches: ['Ventura County'],
+    slug: 'san_diego',
+    label: 'San Diego',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('San Diego', 'CA', [
+        'San Diego', 'Chula Vista', 'Oceanside', 'Escondido', 'Carlsbad', 'El Cajon', 'Vista',
+        'San Marcos', 'Encinitas', 'La Mesa', 'Poway', 'Santee', 'Rancho Bernardo', 'La Jolla', 'Ramona',
+      ]),
+    ],
+  },
+  {
+    slug: 'santa_barbara',
+    label: 'Santa Barbara',
+    timeZone: 'America/Los_Angeles',
+    counties: [county('Santa Barbara', 'CA', ['Santa Barbara', 'Goleta', 'Santa Maria', 'Lompoc', 'Carpinteria', 'Montecito', 'Solvang', 'Buellton', 'Orcutt'])],
+  },
+  {
+    slug: 'orange',
+    label: 'Orange County',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('Orange', 'CA', [
+        'Irvine', 'Anaheim', 'Santa Ana', 'Huntington Beach', 'Newport Beach', 'Costa Mesa', 'Mission Viejo',
+        'Laguna Niguel', 'San Clemente', 'Yorba Linda', 'Fullerton', 'Orange', 'Tustin', 'Lake Forest', 'Dana Point',
+      ]),
+    ],
+  },
+  {
+    slug: 'inland_empire',
+    label: 'Inland Empire',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('Riverside', 'CA', ['Riverside', 'Corona', 'Temecula', 'Murrieta', 'Moreno Valley', 'Palm Springs', 'Palm Desert', 'Indio', 'Menifee', 'Eastvale']),
+      county('San Bernardino', 'CA', ['Rancho Cucamonga', 'Ontario', 'Fontana', 'Upland', 'Redlands', 'Chino Hills', 'San Bernardino', 'Victorville', 'Yucaipa']),
+    ],
+  },
+  {
+    slug: 'sacramento',
+    label: 'Sacramento',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('Sacramento', 'CA', ['Sacramento', 'Elk Grove', 'Folsom', 'Citrus Heights', 'Rancho Cordova', 'Carmichael', 'Fair Oaks']),
+      county('Placer', 'CA', ['Roseville', 'Rocklin', 'Lincoln', 'Auburn', 'Granite Bay']),
+    ],
+  },
+  {
+    slug: 'seattle',
+    label: 'Seattle area',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('King', 'WA', ['Seattle', 'Bellevue', 'Redmond', 'Kirkland', 'Kent', 'Renton', 'Sammamish', 'Issaquah', 'Federal Way', 'Auburn', 'Bothell']),
+      county('Snohomish', 'WA', ['Everett', 'Lynnwood', 'Edmonds', 'Marysville', 'Mill Creek', 'Snohomish']),
+      county('Pierce', 'WA', ['Tacoma', 'Puyallup', 'Gig Harbor', 'Lakewood', 'University Place']),
+    ],
+  },
+  {
+    slug: 'portland',
+    label: 'Portland',
+    timeZone: 'America/Los_Angeles',
+    counties: [
+      county('Multnomah', 'OR', ['Portland', 'Gresham', 'Troutdale']),
+      county('Washington', 'OR', ['Beaverton', 'Hillsboro', 'Tigard', 'Tualatin', 'Sherwood']),
+      county('Clackamas', 'OR', ['Lake Oswego', 'West Linn', 'Oregon City', 'Happy Valley', 'Wilsonville']),
+    ],
+  },
+  {
+    slug: 'phoenix',
+    label: 'Phoenix',
+    timeZone: 'America/Phoenix',
+    counties: [
+      county('Maricopa', 'AZ', ['Phoenix', 'Scottsdale', 'Mesa', 'Chandler', 'Gilbert', 'Tempe', 'Glendale', 'Peoria', 'Surprise', 'Goodyear', 'Queen Creek', 'Paradise Valley']),
+    ],
+  },
+  {
+    slug: 'las_vegas',
+    label: 'Las Vegas',
+    timeZone: 'America/Los_Angeles',
+    counties: [county('Clark', 'NV', ['Las Vegas', 'Henderson', 'North Las Vegas', 'Summerlin', 'Enterprise', 'Spring Valley', 'Boulder City'])],
+  },
+  {
+    slug: 'austin',
+    label: 'Austin',
+    timeZone: 'America/Chicago',
+    counties: [
+      county('Travis', 'TX', ['Austin', 'Lakeway', 'Pflugerville', 'Bee Cave', 'Westlake Hills']),
+      county('Williamson', 'TX', ['Round Rock', 'Cedar Park', 'Georgetown', 'Leander']),
+    ],
+  },
+  {
+    slug: 'dallas',
+    label: 'Dallas–Fort Worth',
+    timeZone: 'America/Chicago',
+    counties: [
+      county('Dallas', 'TX', ['Dallas', 'Irving', 'Garland', 'Richardson', 'Mesquite', 'University Park']),
+      county('Collin', 'TX', ['Plano', 'Frisco', 'McKinney', 'Allen', 'Prosper']),
+      county('Tarrant', 'TX', ['Fort Worth', 'Arlington', 'Southlake', 'Keller', 'Grapevine']),
+    ],
+  },
+  {
+    slug: 'houston',
+    label: 'Houston',
+    timeZone: 'America/Chicago',
+    counties: [
+      county('Harris', 'TX', ['Houston', 'Katy', 'Cypress', 'Humble', 'Pasadena', 'Spring', 'Bellaire']),
+      county('Fort Bend', 'TX', ['Sugar Land', 'Missouri City', 'Richmond', 'Fulshear']),
+      county('Montgomery', 'TX', ['The Woodlands', 'Conroe', 'Magnolia']),
+    ],
+  },
+  {
+    slug: 'denver',
+    label: 'Denver',
+    timeZone: 'America/Denver',
+    counties: [
+      county('Denver', 'CO', ['Denver']),
+      county('Arapahoe', 'CO', ['Aurora', 'Centennial', 'Englewood', 'Littleton', 'Greenwood Village']),
+      county('Jefferson', 'CO', ['Lakewood', 'Arvada', 'Golden', 'Evergreen', 'Wheat Ridge']),
+      county('Douglas', 'CO', ['Highlands Ranch', 'Castle Rock', 'Parker', 'Lone Tree']),
+    ],
   },
 ];
 
-/** County name for a provider's administrative_area_level_2, or null if outside target. */
-export function countyFor(adminArea2: string | null | undefined): string | null {
+/** Whole hours a zone is ahead of Los Angeles right now (Phoenix is +1 in winter, 0 in summer). */
+export function hoursAheadOfLA(timeZone: string, now: Date = new Date()): number {
+  const wall = (tz: string) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+        .formatToParts(now)
+        .map((x) => [x.type, x.value])
+    );
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  };
+  return Math.round((wall(timeZone) - wall('America/Los_Angeles')) / 3_600_000);
+}
+
+/** What a click searches when no market is picked: the markets you named first, LA then outward. */
+export const DEFAULT_MARKETS = ['la_ventura', 'san_diego', 'santa_barbara', 'seattle'];
+
+/** Los Angeles + Ventura: the original target, still the ZIP-based fallback and the CSLB default. */
+export const TARGET_COUNTIES: County[] = MARKETS[0].counties;
+
+/** Counties for the chosen markets, in market order; unknown slugs are ignored. */
+export function countiesForMarkets(slugs: string[] | null | undefined): County[] {
+  const chosen = slugs?.length ? slugs : DEFAULT_MARKETS;
+  return MARKETS.filter((m) => chosen.includes(m.slug)).flatMap((m) => m.counties);
+}
+
+/** The market a stored county + state belongs to. */
+export function marketFor(countyName: string | null | undefined, state: string | null | undefined): Market | null {
+  if (!countyName) return null;
+  const st = (state ?? 'CA').toUpperCase();
+  return (
+    MARKETS.find((m) => m.counties.some((c) => c.name.toLowerCase() === countyName.toLowerCase() && c.state === st)) ?? null
+  );
+}
+
+/**
+ * The county a provider's administrative_area_level_2 names, among `counties`,
+ * or null. When the provider also names the state, it must match too, so
+ * "Washington County" means Oregon's only.
+ */
+export function matchCounty(
+  adminArea2: string | null | undefined,
+  adminArea1: string | null | undefined,
+  counties: County[] = TARGET_COUNTIES
+): County | null {
   if (!adminArea2) return null;
-  for (const c of TARGET_COUNTIES) {
-    if (c.matches.some((m) => m.toLowerCase() === adminArea2.toLowerCase())) return c.name;
-  }
-  return null;
+  const a2 = adminArea2.toLowerCase();
+  const a1 = adminArea1?.trim().toUpperCase() || null;
+  return counties.find((c) => c.matches.some((m) => m.toLowerCase() === a2) && (!a1 || a1 === c.state)) ?? null;
+}
+
+/** County name for a provider's administrative_area_level_2, or null if outside target. */
+export function countyFor(adminArea2: string | null | undefined, counties: County[] = TARGET_COUNTIES): string | null {
+  return matchCounty(adminArea2, null, counties)?.name ?? null;
 }
 
 /**
@@ -158,17 +347,17 @@ export interface PlannedQuery {
  * as a whole, then each phrase per sub-area. The runner stops early once it
  * has enough, so a small ask costs a few requests and a big one fans out.
  */
-export function planQueries(niche: Niche): PlannedQuery[] {
+export function planQueries(niche: Niche, counties: County[] = TARGET_COUNTIES): PlannedQuery[] {
   const out: PlannedQuery[] = [];
-  for (const county of TARGET_COUNTIES) {
+  for (const county of counties) {
     for (const q of niche.queries) {
       out.push({ county: county.name, text: `${q} in ${county.where}`, term: q, place: county.where });
     }
   }
-  for (const county of TARGET_COUNTIES) {
+  for (const county of counties) {
     for (const area of county.areas) {
       for (const q of niche.queries) {
-        out.push({ county: county.name, text: `${q} in ${area}, ${county.where}`, term: q, place: `${area}, CA` });
+        out.push({ county: county.name, text: `${q} in ${area}, ${county.where}`, term: q, place: `${area}, ${county.state}` });
       }
     }
   }
@@ -187,6 +376,8 @@ export interface SourcedBusiness {
   address: string | null;
   city: string | null;
   adminArea2: string | null; // county as the provider names it
+  /** State as the provider names it ("CA"); optional, checked when given. */
+  adminArea1?: string | null;
   zip: string | null;
   types: string[];
   primaryType: string | null;
@@ -205,6 +396,7 @@ export interface QualifiedProspect {
   address: string | null;
   city: string | null;
   county: string;
+  state: string;
   zip: string | null;
   primary_services: string[];
   category: string | null;
@@ -233,14 +425,20 @@ export type Disqualification =
  */
 export function qualify(
   b: SourcedBusiness,
-  niche: Niche
+  niche: Niche,
+  counties: County[] = TARGET_COUNTIES
 ): { ok: true; prospect: QualifiedProspect } | { ok: false; reason: Disqualification } {
   if (b.businessStatus && b.businessStatus !== 'OPERATIONAL') return { ok: false, reason: 'closed' };
   if (!b.phone) return { ok: false, reason: 'no_phone' };
   if (!isPlausibleUsPhone(b.phone)) return { ok: false, reason: 'invalid_phone' };
   // A source that names the county decides it; one that doesn't is placed by ZIP.
-  const county = b.adminArea2 ? countyFor(b.adminArea2) : countyForZip(b.zip);
-  if (!county) return { ok: false, reason: 'outside_target_counties' };
+  // Only LA + Ventura have a ZIP table; elsewhere a source must name the county.
+  const zipCounty = b.adminArea2 ? null : countyForZip(b.zip);
+  const place = b.adminArea2
+    ? matchCounty(b.adminArea2, b.adminArea1, counties)
+    : (counties.find((c) => c.name === zipCounty && c.state === 'CA') ?? null);
+  if (!place) return { ok: false, reason: 'outside_target_counties' };
+  const county = place.name;
 
   const services = humanizeTypes(b.types);
   const hay = `${b.name} ${b.types.join(' ')} ${b.primaryType ?? ''}`.toLowerCase().replace(/_/g, ' ');
@@ -266,6 +464,7 @@ export function qualify(
       address: b.address,
       city: b.city,
       county,
+      state: place.state,
       zip: b.zip,
       primary_services: services,
       category: b.primaryType ?? null,

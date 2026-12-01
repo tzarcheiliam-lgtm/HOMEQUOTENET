@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { getProfile } from '@/lib/auth';
 import { runRefresh, MAX_PER_CALLER, type ProgressEvent } from '@/lib/prospecting/run';
+import { MARKETS } from '@/lib/prospecting/catalog';
 
 /**
  * POST /api/calls/refresh — "Find New Prospects".
@@ -22,6 +23,7 @@ const bodySchema = z.object({
   callerIds: z.array(z.string().uuid()).min(1).max(10),
   perCaller: z.number().int().min(1).max(MAX_PER_CALLER),
   sources: z.array(z.enum(['google_places', 'yelp'])).max(5).optional(),
+  markets: z.array(z.enum(MARKETS.map((m) => m.slug) as [string, ...string[]])).max(MARKETS.length).optional(),
 });
 
 export async function POST(request: NextRequest) {

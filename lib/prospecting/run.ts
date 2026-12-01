@@ -6,10 +6,10 @@ import {
   distribute,
   isDuplicate,
   keyNameCity,
+  countiesForMarkets,
   planQueries,
   qualify,
   resolveNiche,
-  TARGET_COUNTIES,
   type Disqualification,
   type ExistingKeys,
   type Niche,
@@ -35,6 +35,8 @@ export interface RefreshRequest {
   perCaller: number;
   /** Which sources to search; omitted = every source that has a key. */
   sources?: string[];
+  /** Market slugs (MARKETS in catalog.ts), searched in that order; omitted = DEFAULT_MARKETS. */
+  markets?: string[];
 }
 
 export type ProgressEvent =
@@ -129,6 +131,12 @@ export async function runRefresh(
     }
   }
 
+  const counties = countiesForMarkets(req.markets);
+  if (counties.length === 0) {
+    await emit({ type: 'error', message: 'Choose at least one market.' });
+    return;
+  }
+
   // Sources: the ones asked for (or all), then only those with a key.
   const asked = req.sources?.length ? req.sources : PROSPECT_SOURCES.map((x) => x.id);
   const selected = PROSPECT_SOURCES.filter((x) => asked.includes(x.id) && SOURCE_CONFIGURED[x.id]());
@@ -142,7 +150,7 @@ export async function runRefresh(
       niche: niche.label,
       callers: callerIds,
       requested_per_caller: perCaller,
-      counties: TARGET_COUNTIES.map((c) => c.name),
+      counties: counties.map((c) => `${c.name}, ${c.state}`),
       provider: selected.map((x) => x.id).join(',') || places.PROVIDER_ID,
       status: 'running',
     })
@@ -200,11 +208,11 @@ export async function runRefresh(
       await progress(`Searching ${source.label}...`);
       const before = accepted.length;
       let lastCounty = '';
-      for (const q of planQueries(niche)) {
+      for (const q of planQueries(niche, counties)) {
         if (accepted.length >= target) break;
         if (q.county !== lastCounty) {
           lastCounty = q.county;
-          await progress(`${source.label}: ${q.county} County...`);
+          await progress(`${source.label}: ${q.county} County, ${q.text.slice(-2)}...`);
         }
         try {
           await searchSource(source.id, q, async (page) => {
@@ -213,7 +221,7 @@ export async function runRefresh(
               if (seenThisRun.has(uid)) continue; // same listing from an overlapping query
               seenThisRun.add(uid);
               fetched += 1;
-              const judged = qualify(b, niche);
+              const judged = qualify(b, niche, counties);
               if (!judged.ok) {
                 unqualified += 1;
                 reasons[judged.reason] += 1;
@@ -290,7 +298,7 @@ export async function runRefresh(
       actor_id: me.id,
       action: 'prospect.refresh',
       target_user_id: null,
-      metadata: { run_id: runId, niche: niche.label, callers: callerIds, sources: selected.map((x) => x.id), by_source: bySource, added, duplicates, unqualified, reasons },
+      metadata: { run_id: runId, niche: niche.label, callers: callerIds, markets: req.markets ?? null, sources: selected.map((x) => x.id), by_source: bySource, added, duplicates, unqualified, reasons },
     });
     await emit({ type: 'done', added, duplicates, unqualified, runId });
   } catch (e) {

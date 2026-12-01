@@ -82,6 +82,7 @@ export function toSourced(p: PlacesResult): SourcedBusiness {
     address: p.formattedAddress ?? null,
     city: component(p, 'locality') ?? component(p, 'sublocality') ?? null,
     adminArea2: component(p, 'administrative_area_level_2'),
+    adminArea1: p.addressComponents?.find((a) => a.types?.includes('administrative_area_level_1'))?.shortText ?? null,
     zip: component(p, 'postal_code'),
     types: p.types ?? [],
     primaryType: p.primaryType ?? null,
