@@ -53,10 +53,10 @@ const id = { admin: '00000000-0000-4000-8000-0000000000a1', caller: '00000000-00
 let db: PGlite;
 let run: typeof import('@/lib/prospecting/run');
 
-async function refresh(sources?: string[], markets?: string[]) {
+async function refresh(sources?: string[], markets?: string[], budgetMs?: number) {
   const events: Record<string, unknown>[] = [];
   const me = { id: id.admin, role: 'admin' } as unknown as Profile;
-  await run.runRefresh(fakeSupabase(db) as never, me, { nicheSlug: 'roofing', callerIds: [id.caller], perCaller: 10, sources, markets }, (e) => {
+  await run.runRefresh(fakeSupabase(db) as never, me, { nicheSlug: 'roofing', callerIds: [id.caller], perCaller: 10, sources, markets, budgetMs }, (e) => {
     events.push(e);
   });
   return events;
@@ -110,5 +110,24 @@ describe('runRefresh with several sources', () => {
     expect(events.some((e) => e.type === 'progress' && String(e.message).includes('King County, WA'))).toBe(true);
     const { rows } = await db.query<{ counties: string[] }>(`select counties from public.prospect_refresh_runs order by started_at desc limit 1`);
     expect(rows[0].counties).toEqual(['King, WA', 'Snohomish, WA', 'Pierce, WA']);
+  });
+
+  it('skips a called-through county after a few empty searches instead of searching every city', async () => {
+    h.keys.google = true;
+    h.googleCalls = 1; // every search from here on finds nothing new
+    const events = await refresh(['google_places']);
+    const counties = run.DRY_LIMIT; // per county before it is skipped
+    // 7 counties in the default markets: at most DRY_LIMIT searches each, not the ~170 planned.
+    expect(h.googleCalls - 1).toBeLessThanOrEqual(7 * counties);
+    expect(events.some((e) => e.type === 'progress' && String(e.message).includes('Los Angeles County is mostly in your list already'))).toBe(true);
+    expect(events.at(-1)).toMatchObject({ type: 'done' });
+  });
+
+  it('stops at the time limit and still finishes the run', async () => {
+    h.googleCalls = 0;
+    const events = await refresh(['google_places'], undefined, 0);
+    expect(h.googleCalls).toBe(0);
+    expect(events.some((e) => e.type === 'progress' && String(e.message).startsWith('Time limit reached'))).toBe(true);
+    expect(events.at(-1)).toMatchObject({ type: 'done', added: 0 });
   });
 });

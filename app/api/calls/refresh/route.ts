@@ -15,7 +15,8 @@ import { MARKETS } from '@/lib/prospecting/catalog';
  * the database anyway.
  */
 export const dynamic = 'force-dynamic';
-export const maxDuration = 120;
+// Searching stops at SEARCH_BUDGET_MS (230 s) so saving always fits inside this.
+export const maxDuration = 300;
 
 const bodySchema = z.object({
   nicheSlug: z.string().min(1),

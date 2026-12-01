@@ -37,7 +37,23 @@ export interface RefreshRequest {
   sources?: string[];
   /** Market slugs (MARKETS in catalog.ts), searched in that order; omitted = DEFAULT_MARKETS. */
   markets?: string[];
+  /** Stop searching after this long and save what was found (tests shorten it). */
+  budgetMs?: number;
 }
+
+/**
+ * The route may run 300 s. Searching stops at this mark so the inserts and the
+ * final event always fit; before this, a long run was cut off mid-search and
+ * saved nothing.
+ */
+export const SEARCH_BUDGET_MS = 230_000;
+
+/**
+ * Searches in one county that may add nothing new before the rest of that
+ * county is skipped. A called-through market (LA) is passed in seconds instead
+ * of burning the whole run on duplicates.
+ */
+export const DRY_LIMIT = 4;
 
 export type ProgressEvent =
   | { type: 'progress'; message: string }
@@ -203,17 +219,29 @@ export async function runRefresh(
 
     const bySource: Record<string, number> = {};
     const skipped: string[] = [];
+    const deadline = Date.now() + (req.budgetMs ?? SEARCH_BUDGET_MS);
+    let outOfTime = false;
     for (const source of selected) {
-      if (accepted.length >= target) break;
+      if (accepted.length >= target || outOfTime) break;
       await progress(`Searching ${source.label}...`);
       const before = accepted.length;
       let lastCounty = '';
+      const dry = new Map<string, number>(); // county → searches in a row with nothing new
+      const skippedCounties = new Set<string>();
       for (const q of planQueries(niche, counties)) {
         if (accepted.length >= target) break;
+        if (Date.now() >= deadline) {
+          outOfTime = true;
+          await progress('Time limit reached: saving what was found. Run it again to keep going.');
+          break;
+        }
+        const countyKey = q.text.slice(-2) + ':' + q.county;
+        if (skippedCounties.has(countyKey)) continue;
         if (q.county !== lastCounty) {
           lastCounty = q.county;
           await progress(`${source.label}: ${q.county} County, ${q.text.slice(-2)}...`);
         }
+        const beforeQuery = accepted.length;
         try {
           await searchSource(source.id, q, async (page) => {
             for (const b of page) {
@@ -242,6 +270,12 @@ export async function runRefresh(
           skipped.push(`${source.label}: ${(e as Error).message}`);
           await progress(`${source.label} stopped (${(e as Error).message}); carrying on with the others.`);
           break;
+        }
+        const n = accepted.length > beforeQuery ? 0 : (dry.get(countyKey) ?? 0) + 1;
+        dry.set(countyKey, n);
+        if (n >= DRY_LIMIT) {
+          skippedCounties.add(countyKey);
+          await progress(`${q.county} County is mostly in your list already; moving on.`);
         }
       }
       bySource[source.id] = accepted.length - before;
