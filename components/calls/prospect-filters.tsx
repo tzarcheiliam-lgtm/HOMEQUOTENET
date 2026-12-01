@@ -6,7 +6,7 @@ import { Select } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { MobileFilters, SheetField } from '@/components/mobile/mobile-filters';
 import { buildFilterChips } from '@/components/mobile/filter-chips';
-import { CALL_SORTS, DISPOSITIONS, type CallView } from '@/lib/calls/constants';
+import { CALL_SORTS, DISPOSITIONS, NICHE_NONE, NICHE_OUTSIDE_FOCUS, type CallView } from '@/lib/calls/constants';
 import type { CallerOption, ProspectFilters as Filters } from '@/lib/data/prospects';
 
 /**
@@ -51,7 +51,10 @@ export function ProspectFilters({
       { key: 'city', label: (v) => v },
       { key: 'county', label: (v) => `${v} County` },
       { key: 'service', label: (v) => v },
-      { key: 'niche', label: (v) => v },
+      {
+        key: 'niche',
+        label: (v) => (v === NICHE_OUTSIDE_FOCUS ? 'Outside focus niches' : v === NICHE_NONE ? 'No niche set' : v),
+      },
       {
         key: 'callback',
         label: (v) =>
@@ -137,6 +140,8 @@ export function ProspectFilters({
         <SheetField label="Niche" htmlFor="m-niche">
           <Select id="m-niche" name="niche" defaultValue={current.niche ?? ''}>
             <option value="">All niches</option>
+            {isAdmin ? <option value={NICHE_OUTSIDE_FOCUS}>Outside focus (not pool, roofing or ADU)</option> : null}
+            {isAdmin ? <option value={NICHE_NONE}>No niche set</option> : null}
             {options.niches.map((n) => (
               <option key={n} value={n}>
                 {n}
@@ -226,6 +231,8 @@ export function ProspectFilters({
         {options.niches.length > 0 ? (
           <Select name="niche" defaultValue={current.niche ?? ''} aria-label="Niche" className="md:col-span-2">
             <option value="">All niches</option>
+            {isAdmin ? <option value={NICHE_OUTSIDE_FOCUS}>Outside focus (not pool, roofing or ADU)</option> : null}
+            {isAdmin ? <option value={NICHE_NONE}>No niche set</option> : null}
             {options.niches.map((n) => (
               <option key={n} value={n}>
                 {n}

@@ -10,6 +10,9 @@ import type {
   SalesAppointmentStatus,
 } from '@/lib/types';
 import {
+  FOCUS_NICHES,
+  NICHE_NONE,
+  NICHE_OUTSIDE_FOCUS,
   CALL_PAGE_SIZE,
   CONVERSATION_OUTCOMES,
   DM_REACHED_OUTCOMES,
@@ -109,8 +112,8 @@ function escapeForOr(value: string): string {
 }
 
 /**
- * Applies a saved view. Views are filters, never copies: "Liam's list" is
- * `assigned_to = liam` over the one prospects table.
+ * Applies a saved view. Views are filters, never copies: a person's list is
+ * the Caller filter (`assigned_to = id`) over the one prospects table.
  */
 function applyView(
   query: ListQuery,
@@ -123,12 +126,6 @@ function applyView(
     case 'mine': {
       const assignedTo = assignedProfileIdForView('mine', me.id, callers);
       return query.eq('assigned_to', assignedTo).in('disposition', QUEUE_DISPOSITIONS);
-    }
-    case 'liam':
-    case 'nadav': {
-      const assignedTo = assignedProfileIdForView(view, me.id, callers);
-      // No such caller yet → an empty, honest list rather than everything.
-      return query.eq('assigned_to', assignedTo ?? '00000000-0000-0000-0000-000000000000');
     }
     case 'all':
       return query;
@@ -145,9 +142,47 @@ function applyView(
       return query.eq('disposition', 'appointment_booked');
     case 'dnc':
       return query.eq('disposition', 'do_not_call');
+    case 'archived':
+      return query;
     default:
       return query;
   }
+}
+
+/** Archived prospects live only in the Archived view; every other view hides them. */
+function archivedScope(query: ListQuery, view: CallView | undefined): ListQuery {
+  return view === 'archived' ? query.not('archived_at', 'is', null) : query.is('archived_at', null);
+}
+
+/** Most prospects one bulk action may touch when "all matching" is chosen. */
+export const BULK_MAX = 5000;
+
+/**
+ * Every prospect id the admin's current view + filters match (up to BULK_MAX),
+ * for "select all N matching". Same view, filters and archived scope as the list.
+ */
+export async function prospectIdsMatching(
+  filters: ProspectFilters,
+  me: Profile,
+  callers: CallerOption[]
+): Promise<string[]> {
+  const supabase = await createClient();
+  const now = new Date();
+  const out: string[] = [];
+  for (let from = 0; out.length < BULK_MAX; from += 1000) {
+    let query = archivedScope(supabase.from('contractor_prospects').select('id') as unknown as ListQuery, filters.view);
+    query = applyView(query, filters.view ?? 'mine', me, callers, now);
+    query = applyFilters(query, filters, now);
+    const { data, error } = (await query.order('id', { ascending: true }).range(from, from + 999)) as unknown as {
+      data: { id: string }[] | null;
+      error: { message: string } | null;
+    };
+    if (error) throw new Error(error.message);
+    const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+    out.push(...ids);
+    if (ids.length < 1000) break;
+  }
+  return out.slice(0, BULK_MAX);
 }
 
 function applySort(query: ListQuery, sort: CallSort): ListQuery {
@@ -183,7 +218,11 @@ function applyFilters(query: ListQuery, filters: ProspectFilters, now: Date): Li
   if (filters.city) query = query.ilike('city', `%${filters.city}%`);
   if (filters.county) query = query.ilike('county', `%${filters.county}%`);
   if (filters.service) query = query.contains('primary_services', [filters.service]);
-  if (filters.niche) query = query.eq('niche', filters.niche);
+  if (filters.niche === NICHE_OUTSIDE_FOCUS) {
+    query = query.not('niche', 'is', null).not('niche', 'in', `(${FOCUS_NICHES.map((n) => `"${n}"`).join(',')})`);
+  } else if (filters.niche === NICHE_NONE) {
+    query = query.is('niche', null);
+  } else if (filters.niche) query = query.eq('niche', filters.niche);
   if (filters.callback === 'due') {
     query = query.not('next_callback_at', 'is', null).lte('next_callback_at', now.toISOString());
   } else if (filters.callback === 'upcoming') {
@@ -206,10 +245,10 @@ export async function listProspects(
   const from = (page - 1) * CALL_PAGE_SIZE;
   const to = from + CALL_PAGE_SIZE - 1;
 
-  let query = supabase
-    .from('contractor_prospects')
-    .select('*', { count: 'exact' })
-    .is('archived_at', null) as unknown as ListQuery;
+  let query = archivedScope(
+    supabase.from('contractor_prospects').select('*', { count: 'exact' }) as unknown as ListQuery,
+    filters.view
+  );
 
   query = applyView(query, filters.view ?? 'mine', me, callers, now);
 
@@ -363,7 +402,7 @@ export async function nextProspectInContext(
 ): Promise<string | null> {
   const supabase = await createClient();
   const now = new Date();
-  let query = supabase.from('contractor_prospects').select('id').is('archived_at', null) as unknown as ListQuery;
+  let query = archivedScope(supabase.from('contractor_prospects').select('id') as unknown as ListQuery, filters.view);
   query = applyView(query, filters.view ?? 'mine', me, callers, now);
   query = applyFilters(query, filters, now);
   const sort: CallSort = filters.sort ?? (filters.view === 'callbacks' ? 'next_callback' : 'oldest');

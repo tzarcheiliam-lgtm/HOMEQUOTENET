@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Phone, ExternalLink, PhoneOff, AlarmClock } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -15,7 +15,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { assignProspects } from '@/lib/actions/prospects';
+import { toast } from '@/components/ui/toaster';
+import { bulkProspects, type BulkState } from '@/lib/actions/prospects';
 import { isDialable } from '@/lib/calls/rules';
 import type { ProspectListRow, CallerOption } from '@/lib/data/prospects';
 import { DispositionBadge } from './disposition-badge';
@@ -38,6 +39,8 @@ export function ProspectsTable({
   emptyTitle = 'No prospects match this view.',
   emptyHint,
   contextQuery,
+  total = rows.length,
+  listParams = {},
 }: {
   rows: ProspectListRow[];
   callers: CallerOption[];
@@ -46,19 +49,35 @@ export function ProspectsTable({
   emptyHint?: string;
   /** The list's view/filters, carried onto each prospect link so Next stays inside this list. */
   contextQuery?: string;
+  /** How many prospects the whole view + filters match (for "select all N matching"). */
+  total?: number;
+  /** The view + filters, sent with "all matching" so the server selects the same rows. */
+  listParams?: Record<string, string | undefined>;
 }) {
   const qs = contextQuery ? `?${contextQuery}` : '';
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
+  const toggle = (id: string) => {
+    setAllMatching(false);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
+  const [allMatching, setAllMatching] = useState(false);
   const allSelected = rows.length > 0 && selected.size === rows.length;
-  const toggleAll = () =>
+  const toggleAll = () => {
+    setAllMatching(false);
     setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  };
+  const clear = () => {
+    setAllMatching(false);
+    setSelected(new Set());
+  };
+  // A new page of rows (filters changed, page turned) starts with nothing selected.
+  const rowKey = rows.map((r) => r.id).join(',');
+  useEffect(() => clear(), [rowKey]);
 
   if (rows.length === 0) {
     return (
@@ -262,31 +281,151 @@ export function ProspectsTable({
   }
 
   return (
-    <form action={assignProspects} className="space-y-3">
-      <div className="hidden flex-wrap items-center gap-3 rounded-md border bg-muted/40 px-3 py-2 lg:flex">
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {selected.size} selected
-        </span>
-        {Array.from(selected).map((id) => (
-          <input key={id} type="hidden" name="ids" value={id} />
-        ))}
-        <Select name="assignee" className="h-8 w-auto lg:h-8" defaultValue="" required>
-          <option value="" disabled>
-            {'Assign to…'}
-          </option>
-          {callers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          <option value="unassigned">Unassign</option>
-        </Select>
-        <Button type="submit" size="sm" variant="outline" disabled={selected.size === 0}>
-          Apply
-        </Button>
-      </div>
+    <div className="space-y-3 pb-20 lg:pb-24">
       {cards}
       {table}
-    </form>
+      {selected.size > 0 ? (
+        <BulkBar
+          ids={Array.from(selected)}
+          allMatching={allMatching}
+          canSelectAllMatching={allSelected && total > rows.length}
+          total={total}
+          onSelectAllMatching={() => setAllMatching(true)}
+          onClear={clear}
+          callers={callers}
+          listParams={listParams}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Sticky bar for everything selected: assign, unassign, archive (restore in
+ * the Archived view) or delete never-called prospects. "Select all N matching"
+ * sends the view + filters instead of ids, so the server picks the same rows.
+ */
+function BulkBar({
+  ids,
+  allMatching,
+  canSelectAllMatching,
+  total,
+  onSelectAllMatching,
+  onClear,
+  callers,
+  listParams,
+}: {
+  ids: string[];
+  allMatching: boolean;
+  canSelectAllMatching: boolean;
+  total: number;
+  onSelectAllMatching: () => void;
+  onClear: () => void;
+  callers: CallerOption[];
+  listParams: Record<string, string | undefined>;
+}) {
+  const [state, action, pending] = useActionState<BulkState | undefined, FormData>(bulkProspects, undefined);
+  const [assignee, setAssignee] = useState('');
+  const archivedView = listParams.view === 'archived';
+  const count = allMatching ? total : ids.length;
+  useEffect(() => {
+    if (!state?.ok) return;
+    // The bar closes with the selection, so the result is a toast.
+    if (state.message) toast(state.message);
+    onClear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const confirmFirst = (text: string) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!window.confirm(text)) e.preventDefault();
+  };
+
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-3 py-3 shadow-lg backdrop-blur max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <form action={action} className="mx-auto flex max-w-6xl flex-wrap items-center gap-2">
+        {allMatching ? (
+          <>
+            <input type="hidden" name="scope" value="matching" />
+            {Object.entries(listParams).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
+          </>
+        ) : (
+          ids.map((id) => <input key={id} type="hidden" name="ids" value={id} />)
+        )}
+        <span className="mr-1 text-sm font-medium tabular-nums">
+          {count.toLocaleString()} selected
+          {allMatching && total > 5000 ? ' (first 5,000)' : ''}
+        </span>
+        {canSelectAllMatching && !allMatching ? (
+          <button type="button" onClick={onSelectAllMatching} className="text-sm text-primary underline-offset-2 hover:underline">
+            Select all {total.toLocaleString()} matching
+          </button>
+        ) : null}
+        <button type="button" onClick={onClear} className="text-sm text-muted-foreground hover:text-foreground">
+          Clear
+        </button>
+
+        <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
+
+        {!archivedView ? (
+          <>
+            <Select
+              name="assignee"
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+              className="h-8 w-auto lg:h-8"
+              aria-label="Assign to"
+            >
+              <option value="">Assign to…</option>
+              {callers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            <Button type="submit" name="bulk_action" value="assign" size="sm" disabled={pending || !assignee}>
+              Assign
+            </Button>
+            <Button type="submit" name="bulk_action" value="unassign" size="sm" variant="outline" disabled={pending}>
+              Unassign
+            </Button>
+            <Button
+              type="submit"
+              name="bulk_action"
+              value="archive"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={confirmFirst(`Archive ${count.toLocaleString()} prospects? They leave every call list but stay on record, and you can restore them from Archived.`)}
+            >
+              Archive
+            </Button>
+          </>
+        ) : (
+          <Button type="submit" name="bulk_action" value="restore" size="sm" disabled={pending}>
+            Restore
+          </Button>
+        )}
+        <Button
+          type="submit"
+          name="bulk_action"
+          value="delete"
+          size="sm"
+          variant="outline"
+          className="text-destructive hover:text-destructive"
+          disabled={pending}
+          onClick={confirmFirst(
+            `Delete ${count.toLocaleString()} prospects for good? Only ones nobody has called or emailed are deleted; the rest are kept. Deleted businesses can come back in a later Find New Prospects. To just remove them from lists, use Archive.`
+          )}
+        >
+          Delete
+        </Button>
+
+        {pending ? <span className="text-sm text-muted-foreground">Working…</span> : null}
+        {state && !state.ok && state.message ? (
+          <span role="alert" className="text-sm text-destructive">
+            {state.message}
+          </span>
+        ) : null}
+      </form>
+    </div>
   );
 }

@@ -157,25 +157,27 @@ export const TIME_ZONES: { value: string; label: string }[] = [
 /** Saved views on /app/calls. `adminOnly` views need the admin role. */
 export type CallView =
   | 'mine'
-  | 'liam'
-  | 'nadav'
   | 'all'
   | 'new'
   | 'callbacks'
   | 'interested'
   | 'booked'
-  | 'dnc';
+  | 'dnc'
+  | 'archived';
 
+/**
+ * Saved views. Per-person lists are the "Caller" filter on All Prospects (any
+ * teammate), not a tab per name; the team outgrew "Liam's" / "Nadav's" tabs.
+ */
 export const CALL_VIEWS: { value: CallView; label: string; adminOnly: boolean }[] = [
   { value: 'mine', label: 'My Call List', adminOnly: false },
-  { value: 'liam', label: "Liam's Call List", adminOnly: true },
-  { value: 'nadav', label: "Nadav's Call List", adminOnly: true },
   { value: 'all', label: 'All Prospects', adminOnly: true },
   { value: 'new', label: 'New Prospects', adminOnly: false },
   { value: 'callbacks', label: 'Callbacks Due', adminOnly: false },
   { value: 'interested', label: 'Interested', adminOnly: false },
   { value: 'booked', label: 'Appointments Booked', adminOnly: false },
   { value: 'dnc', label: 'Do Not Call', adminOnly: false },
+  { value: 'archived', label: 'Archived', adminOnly: true },
 ];
 
 export type CallSort = 'oldest' | 'newest' | 'fewest_attempts' | 'next_callback';
@@ -188,3 +190,14 @@ export const CALL_SORTS: { value: CallSort; label: string }[] = [
 ];
 
 export const CALL_PAGE_SIZE = 50;
+
+/**
+ * The niches the team is calling right now (owner, 2026-12-01: pool and roof /
+ * ADU first). Drives the "Outside focus" niche filter, so everything else can
+ * be selected and archived in one go. Labels as stored in contractor_prospects.niche.
+ */
+export const FOCUS_NICHES = ['Pool Contractors', 'Roofing Contractors', 'ADU Builders'];
+/** Niche filter value: a niche is set and it is not one of FOCUS_NICHES. */
+export const NICHE_OUTSIDE_FOCUS = '__outside_focus';
+/** Niche filter value: no niche recorded (older imports). */
+export const NICHE_NONE = '__none';

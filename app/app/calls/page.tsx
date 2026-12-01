@@ -36,14 +36,13 @@ function first(v: string | string[] | undefined): string | undefined {
 
 const EMPTY_HINTS: Record<CallView, string> = {
   mine: 'Nothing assigned to you is due right now. Ask an administrator to assign prospects, or check Callbacks Due.',
-  liam: 'Assign prospects to Liam from All Prospects to build this list.',
-  nadav: 'Assign prospects to Nadav from All Prospects to build this list.',
   all: 'Import a prospect list or add one manually to get started.',
   new: 'Every prospect has been called at least once.',
   callbacks: 'No callbacks are due. Promised callbacks appear here at their time.',
   interested: 'No one has said yes yet. Interested and follow-up outcomes land here.',
   booked: 'No sales appointments booked yet.',
   dnc: 'No contractor has asked not to be called.',
+  archived: 'Nothing archived. Archived prospects leave every list but stay on record, so Find New Prospects never adds them back.',
 };
 
 export default async function CallsPage({
@@ -96,7 +95,7 @@ export default async function CallsPage({
         title={isAdmin ? 'Calls' : `Welcome${me.full_name ? `, ${me.full_name.split(' ')[0]}` : ''}`}
         description={
           isAdmin
-            ? 'Every contractor prospect, who holds it, and where it stands. Assign from here.'
+            ? 'Every prospect and who is calling it. Filter by caller, niche or market; tick rows to assign, archive or delete.'
             : 'Your call list for today. Work down it; log every call.'
         }
       >
@@ -170,6 +169,18 @@ export default async function CallsPage({
         isAdmin={isAdmin}
         emptyHint={EMPTY_HINTS[view]}
         contextQuery={listContext}
+        total={result.total}
+        listParams={{
+          view,
+          q: filters.q,
+          caller: filters.caller,
+          disposition: filters.disposition,
+          city: filters.city,
+          county: filters.county,
+          service: filters.service,
+          niche: filters.niche,
+          callback: filters.callback,
+        }}
       />
 
       <Pagination

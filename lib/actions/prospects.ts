@@ -6,7 +6,15 @@ import { z } from 'zod';
 import { isCallAssigneeRole } from '@/lib/calls/callers';
 import { createClient } from '@/lib/supabase/server';
 import { requireCallWorkspace, requireRole } from '@/lib/auth';
-import { listCallers, nextProspectIdFor, nextProspectInContext, type ProspectFilters } from '@/lib/data/prospects';
+import {
+  BULK_MAX,
+  listCallers,
+  nextProspectIdFor,
+  nextProspectInContext,
+  prospectIdsMatching,
+  type ProspectFilters,
+} from '@/lib/data/prospects';
+import { CALL_VIEWS, type CallView } from '@/lib/calls/constants';
 import { contextFrom, contextQuery, hasListContext, withContext } from '@/lib/calls/context';
 import { flushNotificationsSoon } from '@/lib/notifications/outbox';
 import { runTextRemindersSoon } from '@/lib/sms/reminders';
@@ -555,4 +563,158 @@ export async function updateSalesAppointment(_prev: EditMeetingState, fd: FormDa
   revalidatePath(`/app/calls/${m.prospect_id}`);
   revalidatePath('/app/calendar');
   return { ok: true, message: moved ? 'Meeting moved' : 'Meeting updated' };
+}
+
+
+/* ---- Bulk actions ------------------------------------------------------- */
+
+export type BulkAction = 'assign' | 'unassign' | 'archive' | 'restore' | 'delete';
+
+export interface BulkState {
+  ok?: boolean;
+  message?: string;
+}
+
+/**
+ * The list's bulk bar: assign, unassign, archive, restore or delete the
+ * selected prospects, or every prospect the current view + filters match
+ * ("Select all N matching", up to BULK_MAX). Admin only.
+ *
+ * Archive hides prospects from every list but keeps them on record, so Find
+ * New Prospects and imports never add them back; it is undone from the
+ * Archived view. Delete is only for prospects nobody has called yet: anything
+ * with a logged call, a booked meeting or a do-not-call stays (the call log and
+ * the do-not-call record must survive) and is reported as skipped.
+ */
+export async function bulkProspects(_prev: BulkState | undefined, fd: FormData): Promise<BulkState> {
+  const me = await requireRole(['admin']);
+  const action = str(fd, 'bulk_action') as BulkAction | null;
+  if (!action || !['assign', 'unassign', 'archive', 'restore', 'delete'].includes(action)) {
+    return { ok: false, message: 'Choose what to do with the selected prospects.' };
+  }
+
+  let ids: string[];
+  if (fd.get('scope') === 'matching') {
+    const view = str(fd, 'view') as CallView | null;
+    const filters: ProspectFilters = {
+      view: view && CALL_VIEWS.some((v) => v.value === view) ? view : 'all',
+      q: opt(fd, 'q') ?? undefined,
+      caller: opt(fd, 'caller') ?? undefined,
+      disposition: (opt(fd, 'disposition') ?? undefined) as ProspectFilters['disposition'],
+      city: opt(fd, 'city') ?? undefined,
+      county: opt(fd, 'county') ?? undefined,
+      service: opt(fd, 'service') ?? undefined,
+      niche: opt(fd, 'niche') ?? undefined,
+      callback: (opt(fd, 'callback') ?? undefined) as ProspectFilters['callback'],
+    };
+    ids = await prospectIdsMatching(filters, me, await listCallers());
+  } else {
+    ids = fd.getAll('ids').map(String).filter((id) => z.string().uuid().safeParse(id).success);
+  }
+  ids = [...new Set(ids)].slice(0, BULK_MAX);
+  if (ids.length === 0) return { ok: false, message: 'Nothing selected.' };
+
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
+  const plural = (n: number) => `${n} prospect${n === 1 ? '' : 's'}`;
+  let message = '';
+
+  if (action === 'assign' || action === 'unassign') {
+    const assignee = action === 'assign' ? str(fd, 'assignee') : null;
+    if (action === 'assign') {
+      if (!assignee || !z.string().uuid().safeParse(assignee).success) return { ok: false, message: 'Choose who to assign them to.' };
+      const { data: target } = await supabase
+        .from('profiles')
+        .select('id, role, account_status, deleted_at, full_name')
+        .eq('id', assignee)
+        .maybeSingle();
+      if (!target || !isCallAssigneeRole(target.role) || target.account_status !== 'active' || target.deleted_at) {
+        return { ok: false, message: 'That person is not an active caller, setter or admin.' };
+      }
+      message = `${plural(ids.length)} assigned to ${(target.full_name ?? 'them').split(' ')[0]}.`;
+    } else message = `${plural(ids.length)} unassigned.`;
+    for (const chunk of chunks) {
+      const { error } = await supabase
+        .from('contractor_prospects')
+        .update({
+          assigned_to: assignee,
+          assigned_at: assignee ? now : null,
+          assigned_by: assignee ? me.id : null,
+          updated_by: me.id,
+        })
+        .in('id', chunk);
+      if (error) return { ok: false, message: error.message };
+    }
+  } else if (action === 'archive') {
+    for (const chunk of chunks) {
+      const { error } = await supabase
+        .from('contractor_prospects')
+        .update({ archived_at: now, updated_by: me.id })
+        .in('id', chunk)
+        .is('archived_at', null);
+      if (error) return { ok: false, message: error.message };
+    }
+    message = `${plural(ids.length)} archived. Find them under Archived to restore.`;
+  } else if (action === 'restore') {
+    // One phone can be live only once (uq_prospects_phone_e164), so a prospect
+    // whose number came back as a new record stays archived.
+    let restored = 0;
+    let clashes = 0;
+    for (const chunk of chunks) {
+      const { data, error } = await supabase
+        .from('contractor_prospects')
+        .update({ archived_at: null, updated_by: me.id })
+        .in('id', chunk)
+        .not('archived_at', 'is', null)
+        .select('id');
+      if (!error) {
+        restored += (data ?? []).length;
+        continue;
+      }
+      for (const id of chunk) {
+        const one = await supabase
+          .from('contractor_prospects')
+          .update({ archived_at: null, updated_by: me.id })
+          .eq('id', id)
+          .not('archived_at', 'is', null)
+          .select('id');
+        if (one.error) clashes += 1;
+        else restored += (one.data ?? []).length;
+      }
+    }
+    message = `${plural(restored)} restored.${clashes ? ` ${clashes} kept archived: the same phone number is already on a live prospect.` : ''}`;
+  } else {
+    let deleted = 0;
+    for (const all of chunks) {
+      // Emailed prospects keep their email log, so they are archived, not deleted.
+      const { data: emailed } = await supabase.from('prospect_email_logs').select('prospect_id').in('prospect_id', all);
+      const skip = new Set(((emailed ?? []) as { prospect_id: string }[]).map((e) => e.prospect_id));
+      const chunk = all.filter((id) => !skip.has(id));
+      if (chunk.length === 0) continue;
+      const { data, error } = await supabase
+        .from('contractor_prospects')
+        .delete()
+        .in('id', chunk)
+        .eq('call_attempt_count', 0)
+        .not('disposition', 'in', '("do_not_call","appointment_booked")')
+        .select('id');
+      if (error) return { ok: false, message: error.message };
+      deleted += (data ?? []).length;
+    }
+    const kept = ids.length - deleted;
+    message = `${plural(deleted)} deleted.${
+      kept ? ` ${plural(kept)} kept because they have calls or emails logged, a booked meeting or a do-not-call; archive those instead.` : ''
+    }`;
+  }
+
+  await supabase.from('audit_logs').insert({
+    actor_id: me.id,
+    action: `prospect.bulk_${action}`,
+    target_user_id: action === 'assign' ? str(fd, 'assignee') : null,
+    metadata: { count: ids.length, scope: fd.get('scope') === 'matching' ? 'matching' : 'selected', prospect_ids: ids.slice(0, 500) },
+  });
+  revalidatePath('/app/calls');
+  return { ok: true, message };
 }
