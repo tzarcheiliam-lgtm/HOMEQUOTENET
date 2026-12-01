@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter_Tight } from 'next/font/google';
+import localFont from 'next/font/local';
 import '../(marketing)/marketing.css';
 
 // Embedded inside a contractor's own site: never indexed, whatever the prices status.
@@ -9,7 +9,15 @@ export const metadata: Metadata = {
 
 // Same funnel face as app/(estimator)/layout.tsx; only .es-fn uses it.
 // Not preloaded: the builder and configurator pages under this layout never use it (a metric-matched fallback keeps the swap still).
-const funnelFont = Inter_Tight({ subsets: ['latin'], variable: '--font-funnel', display: 'swap', preload: false });
+// Inter Tight, bundled in app/fonts so builds never fetch from Google Fonts.
+const funnelFont = localFont({
+  src: '../fonts/inter-tight-latin-wght-normal.woff2',
+  weight: '100 900',
+  variable: '--font-funnel',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
+  preload: false,
+});
 
 /**
  * Bare shell for the iframe embed: no site header or footer, but the same

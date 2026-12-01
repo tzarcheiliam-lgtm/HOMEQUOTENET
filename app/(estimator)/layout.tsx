@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter_Tight } from 'next/font/google';
+import localFont from 'next/font/local';
 import { DemoFlagCapture } from '@/components/estimator/demo-flags';
 import '../(marketing)/marketing.css';
 
@@ -11,7 +11,15 @@ export const metadata: Metadata = {
 // The simple funnel's face (components/estimator/funnel/funnel.css explains the pick); only .es-fn uses it.
 // Variable axis (no fixed weights): the funnel uses in-between weights to match Buildoly's lighter articulat-cf.
 // Not preloaded: the builder and configurator pages under this layout never use it (a metric-matched fallback keeps the swap still).
-const funnelFont = Inter_Tight({ subsets: ['latin'], variable: '--font-funnel', display: 'swap', preload: false });
+// Inter Tight, bundled in app/fonts so builds never fetch from Google Fonts.
+const funnelFont = localFont({
+  src: '../fonts/inter-tight-latin-wght-normal.woff2',
+  weight: '100 900',
+  variable: '--font-funnel',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
+  preload: false,
+});
 
 /**
  * Shell for the contractor-branded estimator page (/estimator/[slug]): no

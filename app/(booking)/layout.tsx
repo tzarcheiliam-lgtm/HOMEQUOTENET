@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter_Tight } from 'next/font/google';
+import localFont from 'next/font/local';
 import '@/components/booking/booking.css';
 
 // Private, token-addressed pages: never indexed, and the token never leaves in a Referer.
@@ -10,7 +10,14 @@ export const metadata: Metadata = {
 
 // The funnel's face (components/estimator/funnel/funnel.css explains the pick), so the manage
 // page looks like the booking step the homeowner just used.
-const funnelFont = Inter_Tight({ subsets: ['latin'], variable: '--font-funnel', display: 'swap' });
+// Inter Tight, bundled in app/fonts so builds never fetch from Google Fonts.
+const funnelFont = localFont({
+  src: '../fonts/inter-tight-latin-wght-normal.woff2',
+  weight: '100 900',
+  variable: '--font-funnel',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
+});
 
 /**
  * Shell for the homeowner's booking pages (/booking/manage/<token>): no site

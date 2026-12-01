@@ -1,6 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, Sora } from 'next/font/google';
+import localFont from 'next/font/local';
 import { rootMetadata } from '@/lib/site-metadata';
 
 /*
@@ -15,8 +15,22 @@ export const viewport: Viewport = {
 };
 
 // Brand type: Sora for headlines and the wordmark, DM Sans for body text.
-const sora = Sora({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-sora', display: 'swap' });
-const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '700'], variable: '--font-dm-sans', display: 'swap' });
+// Bundled in app/fonts (variable, latin) rather than next/font/google, so a
+// build never depends on downloading from Google Fonts (it failed builds twice).
+const sora = localFont({
+  src: './fonts/sora-latin-wght-normal.woff2',
+  weight: '100 800',
+  variable: '--font-sora',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
+});
+const dmSans = localFont({
+  src: './fonts/dm-sans-latin-wght-normal.woff2',
+  weight: '100 1000',
+  variable: '--font-dm-sans',
+  display: 'swap',
+  fallback: ['system-ui', 'sans-serif'],
+});
 
 export default function RootLayout({
   children,
