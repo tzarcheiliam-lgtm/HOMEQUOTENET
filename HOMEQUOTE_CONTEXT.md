@@ -1219,7 +1219,7 @@ Tool problems (unknown model, bad aspect ratio, kie.ai errors) come back as `isE
 
 ### Deploy order
 1. ~~Apply 0058~~ — done 2026-10-27 (run by the owner in the Supabase SQL editor; verified: both tables with RLS and admin-only select policies, private `seret-media` bucket).
-2. Set `KIE_API_KEY` in Vercel (Production) — not verified from here.
+2. ~~Set `KIE_API_KEY` in Vercel (Production)~~ — done 2026-12-06 (key checked live against kie.ai; takes effect on the next production deploy).
 3. Deploy.
 
 ### Tests
