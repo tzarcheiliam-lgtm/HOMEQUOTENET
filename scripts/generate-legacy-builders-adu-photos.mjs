@@ -137,6 +137,42 @@ const BATH_UPGRADE =
   'Edit the photo: upgrade the bathroom: the tub-shower becomes a curbless WALK-IN shower behind a frameless clear glass panel, with large light porcelain tiles on the shower walls and floor, ' +
   'a rain shower head and a built-in niche. Same room, same window, vanity, mirror, toilet and positions.';
 
+/**
+ * Step 1 floor plans. The AI-only plans placed furniture at random (owner: "the couch is under the
+ * tv? and two bathrooms across from each other?"), so each plan is a render of a hand-made layout
+ * sketch (scripts/legacy-builders-plan-sketches.py), shared from Drive so kie.ai can read it.
+ */
+const SKETCH = {
+  studio: DRIVE('1IWgRqfbOCiNiYQXhBEasGfMZW4xdhl8M'),
+  '1bed': DRIVE('1urCNo8keshngu_TyoFwJskeZBhpMi4JO'),
+  '2bed': DRIVE('1Kn-6ijSfsEt259_2u9UzClDg-Q4jHZXV'),
+  '3bed': DRIVE('12XA2jr4gh8qIIYJ8z4iPMc_Atz7-lsn3'),
+};
+
+const PLAN_RENDER =
+  'The input image is an architect\'s flat colored floor plan diagram of a backyard ADU. Render it as a photorealistic 3D architectural floor plan seen from straight above, ' +
+  'the roof removed and the walls cut at waist height. FOLLOW THE DIAGRAM EXACTLY: the same outline and proportions, every wall, room, door opening and window in the same place, ' +
+  'and every piece of furniture in the same place, size and orientation: the sofa faces the TV, each bed has its headboard against the same wall with a nightstand on each side, ' +
+  'the kitchen counters, sink, cooktop, fridge, island and stools, dining table and chairs, tub, shower, toilet, vanity, closets, washer and dryer exactly where the diagram shows them. ' +
+  'Do not add, remove, move, rotate or duplicate anything. Style: crisp thick off-white walls with soft drop shadows, light natural oak plank floors, light grey tile in the bathrooms and laundry, ' +
+  'white shaker kitchen cabinets with white quartz, furnished in a calm modern style (beige and sage fabrics, light wood, a few green plants), black-framed windows and glass doors, ' +
+  'a small wood deck outside the front sliding door, the whole plan centered on a pure white background with the same white margins as the diagram, soft even daylight. ' +
+  'Doors are plain open doorways (no door swing arcs, no arrows). No text, no labels, no dimensions, no people, no watermark. ';
+
+/** What each room is, so a laundry or closet never comes back as an extra bathroom. */
+const PLAN_ROOMS = {
+  studio: 'Exactly ONE bathroom: the small tiled room at the front right, with a glass shower in the corner, a toilet and a vanity.',
+  '1bed': 'Exactly ONE bathroom: the tiled room at the front right, with a bathtub along the right wall, a toilet and a vanity. One bedroom with a queen bed and a built-in closet.',
+  '2bed':
+    'Exactly ONE bathroom: the tiled room at the BACK of the hall, with a bathtub along the back wall, a vanity on its left wall and a toilet. ' +
+    'The tiled room at the FRONT of the hall is a LAUNDRY room, NOT a bathroom: only a front-load washer and dryer side by side and a tall white storage cabinet; NO toilet, NO sink, NO shower, NO tub. ' +
+    'Two bedrooms on the right, each with a queen bed and a built-in closet.',
+  '3bed':
+    'Exactly TWO bathrooms: the primary bath at the front left inside the primary suite (glass shower in the corner, vanity, toilet) and the hall bath at the back of the right hall (bathtub along the back wall, vanity, toilet). ' +
+    'The tiled room at the FRONT of the right hall is a LAUNDRY room, NOT a bathroom: only a front-load washer and dryer side by side; NO toilet, NO sink, NO shower. ' +
+    'The room beside the primary bath is a WALK-IN CLOSET with white built-in shelves and hanging rails. Three bedrooms, each with one queen bed.',
+};
+
 /** Order matters: a job's source must already exist. `ref` = an external style reference URL. */
 const JOBS = [
   // Exteriors (step 2 "Choose your finish." and the landing).
@@ -163,6 +199,11 @@ const JOBS = [
   { key: 'bedroom-luxe', from: 'bedroom-standard', prompt: TO_LUXE_ROOM('Keep the bed, closets and furniture as they are.') + KEEP_ROOM, resolution: '2K' },
   { key: 'bedroom-standard-more', from: 'bedroom-standard', prompt: BEDROOM_MORE + KEEP_ROOM, resolution: '2K' },
   { key: 'bedroom-luxe-more', from: 'bedroom-luxe', prompt: BEDROOM_MORE + KEEP_ROOM, resolution: '2K' },
+  // Floor plans (step 1, the models section): renders of the layout sketches.
+  { key: 'plan-studio', ref: SKETCH.studio, prompt: PLAN_RENDER + PLAN_ROOMS.studio, resolution: '2K' },
+  { key: 'plan-1bed', ref: SKETCH['1bed'], prompt: PLAN_RENDER + PLAN_ROOMS['1bed'], resolution: '2K' },
+  { key: 'plan-2bed', ref: SKETCH['2bed'], prompt: PLAN_RENDER + PLAN_ROOMS['2bed'], resolution: '2K' },
+  { key: 'plan-3bed', ref: SKETCH['3bed'], prompt: PLAN_RENDER + PLAN_ROOMS['3bed'], resolution: '2K' },
 ];
 
 // ------------------------------------------------------------------ helpers
