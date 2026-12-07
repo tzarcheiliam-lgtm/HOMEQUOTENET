@@ -12,6 +12,7 @@ import { FunnelFooter, FunnelLogo } from './chrome';
 import type { FunnelLeadResult } from './screens';
 import { FunnelBookingScreen, FunnelContactScreen } from './slots';
 import { StepPhoto } from './step-photo';
+import { funnelThemeStyle } from './theme';
 import {
   clampScreen,
   nextScreen,
@@ -226,7 +227,7 @@ export function Funnel({
   const Main = embedded ? 'div' : 'main';
 
   return (
-    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" data-funnel-screen={screenParam(screen)}>
+    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" style={funnelThemeStyle(spec)} data-funnel-screen={screenParam(screen)}>
       {embedded ? null : (
         <header className="mx-auto flex h-[46px] w-full max-w-[1120px] items-center px-5 sm:px-8 lg:h-[68px]">
           <Link href={homeHref ?? `/estimator/${slug}`} aria-label={`${contractor.contractorName} home`} className="-mx-1 rounded-[4px] px-1 py-1 focus-visible:outline-2 focus-visible:outline-[var(--fn-blue)]">

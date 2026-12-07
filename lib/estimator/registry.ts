@@ -2,6 +2,7 @@ import { HOMEQUOTE_ADU_ESTIMATOR } from '@/content/estimators/homequote-adu';
 import { HOMEQUOTE_BATHROOM_ESTIMATOR } from '@/content/estimators/homequote-bathroom';
 import { HOMEQUOTE_KITCHEN_ESTIMATOR } from '@/content/estimators/homequote-kitchen';
 import { HOMEQUOTE_ROOFING_ESTIMATOR } from '@/content/estimators/homequote-roofing';
+import { LEGACY_BUILDERS_ESTIMATOR } from '@/content/estimators/legacy-builders';
 import { POOL_MASTERS_ESTIMATOR } from '@/content/estimators/pool-masters';
 import { ADU_CATALOG } from './catalog/adu.ts';
 import { BATHROOM_CATALOG } from './catalog/bathroom.ts';
@@ -47,6 +48,7 @@ const CONTRACTORS: Record<string, ContractorEstimatorConfig> = {
   [HOMEQUOTE_KITCHEN_ESTIMATOR.slug]: HOMEQUOTE_KITCHEN_ESTIMATOR,
   [HOMEQUOTE_ADU_ESTIMATOR.slug]: HOMEQUOTE_ADU_ESTIMATOR,
   [HOMEQUOTE_ROOFING_ESTIMATOR.slug]: HOMEQUOTE_ROOFING_ESTIMATOR,
+  [LEGACY_BUILDERS_ESTIMATOR.slug]: LEGACY_BUILDERS_ESTIMATOR,
 };
 
 /** Slugs with a published estimator (used by pages and the lead route). */

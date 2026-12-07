@@ -162,6 +162,64 @@ export type FunnelLanding = {
   projects?: GalleryImage[];
   /** Optional: a few of the contractor's real 5-star Google reviews under the button (lib/estimator/reviews.ts). */
   reviews?: FunnelReviewsConfig;
+  /**
+   * Optional Buildoly-homepage sections below the hero (a builder's own landing, e.g. Legacy Builders):
+   * each renders only when set, in this order: intro, models, standards, timeline, (projects), closing.
+   * The pool, bathroom, kitchen, ADU and roofing funnels set none of them.
+   */
+  intro?: FunnelLandingIntro;
+  models?: FunnelLandingModels;
+  standards?: FunnelLandingStandards;
+  timeline?: FunnelLandingTimeline;
+  closing?: FunnelLandingClosing;
+};
+
+/** A landing photo (below the fold, lazy): `srcSm` for phones. */
+export type FunnelLandingPhoto = { src: string; srcSm?: string; alt: string };
+
+/** "We design and build backyard ADUs …" beside a floor plan, with a small chip (e.g. the service area). */
+export type FunnelLandingIntro = { headline: string; chip?: string; photo: FunnelLandingPhoto };
+
+/**
+ * The models, one card each (photo, name, specs, one line, a button). Each button opens the
+ * design steps with that option of the FIRST step already picked (/design?step=1&<stepId>=<optionId>).
+ * No price is shown (prices are revealed only after the contact step).
+ */
+export type FunnelLandingModels = {
+  heading: string;
+  subline?: string;
+  /** Button on each card, e.g. "Design this model". */
+  cta: string;
+  items: { optionId: string; title: string; specs: string; tagline: string; photo: FunnelLandingPhoto }[];
+  /** Small line under the cards, e.g. "Don't see your layout? Ask about custom plans on your call." */
+  note?: string;
+};
+
+/** "Standard on every …": three tiles, photo + title + one line. */
+export type FunnelLandingStandards = { heading: string; items: { title: string; text: string; photo: FunnelLandingPhoto }[] };
+
+/** "From first call to move-in": numbered steps with a time label each, and a footnote. */
+export type FunnelLandingTimeline = {
+  heading: string;
+  items: { when: string; title: string; text: string }[];
+  note?: string;
+};
+
+/** The closing full-bleed photo with a headline and the button. */
+export type FunnelLandingClosing = { headline: string; subline?: string; photo: FunnelLandingPhoto };
+
+/**
+ * A contractor's brand colour for every action (buttons, the selected card, the progress bar, focus rings),
+ * replacing the funnel's default blue. Set as CSS variables on the funnel's root (funnelThemeStyle).
+ */
+export type FunnelTheme = {
+  accent: string;
+  accentHover: string;
+  accentPress: string;
+  /** The accent for small text on the off-white page (at least 4.5:1). */
+  accentInk: string;
+  /** Focus ring colour, usually the accent at about 35% opacity. */
+  focus: string;
 };
 
 /**
@@ -255,6 +313,8 @@ export type FunnelBookingStep = {
 
 export type FunnelSpec = {
   landing: FunnelLanding;
+  /** Optional brand colour for every action (default: the funnel's blue). */
+  theme?: FunnelTheme;
   /** One question per screen, in order ("STEP n OF m", m = the steps shown on this path, see showWhen). */
   steps: FunnelStep[];
   /** Button of the last step shown on the path, e.g. "Get my estimate". Default: that step's cta, else "Continue". */

@@ -7,8 +7,10 @@ import type { ContractorEstimatorConfig } from '@/lib/estimator/types';
 import { FunnelFooter, FunnelLogo } from './chrome';
 import type { FunnelReviewsData } from '@/lib/estimator/reviews';
 import { AnnouncementBar, HeaderMenu } from './landing-bits';
+import { LandingClosing, LandingIntro, LandingModels, LandingStandards, LandingTimeline } from './landing-sections';
 import { FunnelReviews } from './reviews';
 import { photoSrcSet } from './state';
+import { funnelThemeStyle } from './theme';
 
 /*
  * The funnel's landing page (Buildoly's mobile landing; a pool remodeler, the bathroom network):
@@ -17,7 +19,9 @@ import { photoSrcSet } from './state';
  * the hero photo rising out of the sky to the bottom of the screen. When the
  * contractor has them, a few real 5-star Google reviews sit right under the
  * button (./reviews.tsx; loaded and cached by the page, never in the browser).
- * Below the fold, only three real finished jobs and the licence. Nothing else.
+ * Below the fold, only three real finished jobs and the licence. A builder's
+ * own landing may add Buildoly's homepage sections (./landing-sections.tsx:
+ * intro, models, standards, timeline, closing), each only when its spec sets it.
  */
 
 const SKY = 'linear-gradient(180deg, #b8cfeb 0%, #cddcef 42%, #dfe8f3 100%)';
@@ -54,9 +58,10 @@ export function FunnelLanding({
   preload(hero.src, { as: 'image', fetchPriority: 'high', ...(heroSrcSet ? { imageSrcSet: heroSrcSet, imageSizes: '100vw' } : {}) });
   const projects = landing.projects ?? [];
   const hasReviews = !!reviews?.reviews.length;
+  const firstStepId = spec.steps[0]?.id ?? 'model';
 
   return (
-    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col">
+    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" style={funnelThemeStyle(spec)}>
       <AnnouncementBar text={landing.announcement} />
       <main id="main" className="flex-1">
         <section className="relative isolate flex min-h-[calc(100svh-36px)] flex-col overflow-hidden" style={{ background: SKY }}>
@@ -69,12 +74,18 @@ export function FunnelLanding({
               <HeaderMenu
                 links={[
                   { href: designHref, label: landing.cta },
+                  ...(landing.models ? [{ href: '#models', label: 'Models' }] : []),
                   ...(projects.length ? [{ href: '#projects', label: 'Recent projects' }] : []),
                 ]}
                 tel={tel}
                 phone={contractor.phone}
               />
               <div className="hidden items-center gap-6 lg:flex">
+                {landing.models ? (
+                  <a href="#models" className="whitespace-nowrap text-[16px] text-[#0a0a0a] underline-offset-4 hover:underline">
+                    Models
+                  </a>
+                ) : null}
                 {projects.length ? (
                   <a href="#projects" className="whitespace-nowrap text-[16px] text-[#0a0a0a] underline-offset-4 hover:underline">
                     Recent projects
@@ -132,6 +143,11 @@ export function FunnelLanding({
           </div>
         </section>
 
+        {landing.intro ? <LandingIntro intro={landing.intro} /> : null}
+        {landing.models ? <LandingModels models={landing.models} designHref={designHref} stepId={firstStepId} /> : null}
+        {landing.standards ? <LandingStandards standards={landing.standards} /> : null}
+        {landing.timeline ? <LandingTimeline timeline={landing.timeline} designHref={designHref} cta={landing.cta} /> : null}
+
         {projects.length ? (
           <section id="projects" aria-labelledby="fn-projects" className="mx-auto w-full max-w-[1120px] scroll-mt-4 px-8 pb-14 pt-12 lg:pb-20 lg:pt-20">
             <h2 id="fn-projects" className="text-balance text-[28px] font-medium leading-[1.1] tracking-[-0.022em] text-[#0a0a0a] lg:text-[40px]">
@@ -165,6 +181,8 @@ export function FunnelLanding({
             </div>
           </section>
         ) : null}
+
+        {landing.closing ? <LandingClosing closing={landing.closing} designHref={designHref} cta={landing.cta} /> : null}
       </main>
       <FunnelFooter contractor={contractor} note={spec.photoNote} />
     </div>

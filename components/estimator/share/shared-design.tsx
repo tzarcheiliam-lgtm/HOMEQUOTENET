@@ -1,6 +1,7 @@
 import '@/components/estimator/funnel/funnel.css';
 import { Phone } from 'lucide-react';
 import { FunnelFooter, FunnelLogo } from '@/components/estimator/funnel/chrome';
+import { funnelThemeStyle } from '@/components/estimator/funnel/theme';
 import { telHref } from '@/components/estimator/shell/facts';
 import type { FunnelSpec } from '@/lib/estimator/funnel/types';
 import type { SharedDesignView } from '@/lib/estimator/share-view';
@@ -16,7 +17,7 @@ export function SharedDesign({ contractor, spec, view }: { contractor: Contracto
   const tel = telHref(contractor.phone);
   const examplePrices = contractor.pricesConfirmed === false;
   return (
-    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" data-shared-design="">
+    <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" style={funnelThemeStyle(spec)} data-shared-design="">
       <header className="mx-auto flex h-[56px] w-full max-w-[1120px] items-center px-5 sm:px-8 lg:h-[68px]">
         <a href={`/estimator/${contractor.slug}`} aria-label={`${contractor.contractorName} home`}>
           <FunnelLogo contractor={contractor} height={28} priority />
