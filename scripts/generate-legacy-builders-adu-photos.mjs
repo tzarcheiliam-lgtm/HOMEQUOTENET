@@ -39,6 +39,9 @@ import sharp from 'sharp';
 const ROOT = process.cwd();
 const RAW_DIR = process.env.LB_RAW_DIR || path.join(tmpdir(), 'legacy-builders-adu', 'raw');
 const OUT = path.join(ROOT, 'public', 'estimator', 'legacy-builders');
+/** The floor plans are shared with HomeQuote's own ADU funnel (/estimator/adu), so they go to its folder. */
+const PLAN_OUT = path.join(ROOT, 'public', 'estimator', 'adu', 'funnel');
+const outDir = (key) => (key.startsWith('plan-') ? PLAN_OUT : OUT);
 const API = 'https://api.kie.ai';
 const MODEL = process.env.KIE_MODEL || 'nano-banana-pro';
 const RESULTS = path.join(RAW_DIR, 'results.json');
@@ -161,7 +164,10 @@ const PLAN_RENDER =
 
 /** What each room is, so a laundry or closet never comes back as an extra bathroom. */
 const PLAN_ROOMS = {
-  studio: 'Exactly ONE bathroom: the small tiled room at the front right, with a glass shower in the corner, a toilet and a vanity.',
+  studio:
+    'A STUDIO: ONE open room. There is NO wall between the living area, the kitchen and the bed; the ONLY walled room is the small tiled bathroom at the front right ' +
+    '(a glass shower in the corner, a toilet and a vanity). Between the kitchen counter and the bed, against the back wall, stands a white built-in WARDROBE with two sliding doors ' +
+    '(a piece of furniture, not a room; no machines, no walls around it). The queen bed has its headboard on the right wall with a nightstand each side.',
   '1bed': 'Exactly ONE bathroom: the tiled room at the front right, with a bathtub along the right wall, a toilet and a vanity. One bedroom with a queen bed and a built-in closet.',
   '2bed':
     'Exactly ONE bathroom: the tiled room at the BACK of the hall, with a bathtub along the back wall, a vanity on its left wall and a toilet. ' +
@@ -326,8 +332,8 @@ async function cmdExport(only = []) {
   for (const { key } of JOBS) {
     if (only.length && !only.includes(key)) continue;
     if (!existsSync(raw(key))) { console.log('MISSING', key); continue; }
-    const a = await webpUnder(raw(key), W, MAX_KB, path.join(OUT, `${key}.webp`));
-    const b = await webpUnder(raw(key), W_SM, MAX_KB_SM, path.join(OUT, `${key}-sm.webp`));
+    const a = await webpUnder(raw(key), W, MAX_KB, path.join(outDir(key), `${key}.webp`));
+    const b = await webpUnder(raw(key), W_SM, MAX_KB_SM, path.join(outDir(key), `${key}-sm.webp`));
     console.log(key.padEnd(26), `${a.kb} KB q${a.q}`, `| sm ${b.kb} KB q${b.q}`);
   }
 }

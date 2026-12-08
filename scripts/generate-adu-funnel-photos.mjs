@@ -236,10 +236,13 @@ const JOBS = [
   { key: 'finish-detached-2bed-luxe', from: 'size-detached-2bed', prompt: LUXE + KEEP },
   { key: 'finish-detached-3bed-luxe', from: 'size-detached-3bed', prompt: LUXE + KEEP },
   { key: 'finish-garage-luxe', from: 'type-garage', prompt: LUXE_GARAGE + KEEP, draft: true },
-  // Floor plans (step 1): the one bedroom first, the others edits of it.
-  { key: 'plan-1bed', prompt: PLAN['1bed'], resolution: '1K' },
-  { key: 'plan-studio', from: 'plan-1bed', prompt: PLAN_EDIT.studio + PLAN_KEEP, resolution: '1K' },
-  { key: 'plan-2bed', from: 'plan-1bed', prompt: PLAN_EDIT['2bed'] + PLAN_KEEP, resolution: '1K' },
+  // Floor plans (step 1): RETIRED 2026-12-08 (owner: "the couch is under the tv? and two bathrooms across
+  // from each other?"). The shipped plan-* files are now renders of hand-drawn layouts made by
+  // scripts/legacy-builders-plan-sketches.py + scripts/generate-legacy-builders-adu-photos.mjs (shared by
+  // /estimator/adu and /estimator/legacy-builders). These jobs are drafts so an export here never overwrites them.
+  { key: 'plan-1bed', prompt: PLAN['1bed'], resolution: '1K', draft: true },
+  { key: 'plan-studio', from: 'plan-1bed', prompt: PLAN_EDIT.studio + PLAN_KEEP, resolution: '1K', draft: true },
+  { key: 'plan-2bed', from: 'plan-1bed', prompt: PLAN_EDIT['2bed'] + PLAN_KEEP, resolution: '1K', draft: true },
   // Superseded by their -fixed edits below (shipped under these names, see ALIASES): kept as edit sources.
   { key: 'plan-3bed', from: 'plan-1bed', prompt: PLAN_EDIT['3bed'] + PLAN_KEEP, resolution: '1K', draft: true },
   { key: 'plan-garage', from: 'plan-studio', prompt: PLAN_EDIT.garage + PLAN_KEEP, resolution: '1K', draft: true },
@@ -270,9 +273,7 @@ const JOBS = [
  * (content/estimators/homequote-adu-funnel.ts), so no duplicate files ship. Aliases: a fixed edit shipped under
  * the original name (the garage and three-bedroom plans, whose first versions are kept only as edit sources).
  */
-const ALIASES = [
-  { key: 'plan-3bed', raw: 'plan-3bed-fixed' },
-];
+const ALIASES = [];
 
 // ------------------------------------------------------------------ helpers
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Layout sketches for the Legacy Builders ADU floor plans (step 1, "Select a model.").
+Layout sketches for the ADU floor plans (step 1, "Select a model."), shared by /estimator/adu and
+/estimator/legacy-builders.
 
 The AI-only plans placed furniture at random (the sofa with its back to the TV, two bathrooms
 facing each other). These sketches fix the layout by hand: every wall, door, window and piece of
