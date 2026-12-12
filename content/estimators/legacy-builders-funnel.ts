@@ -79,7 +79,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     // From their site footer ("LICENSED, BONDED & INSURED · CSLB #1126676") and FAQ (Los Angeles County).
     announcement: 'Licensed ADU builder · Los Angeles County',
     headline: 'Backyard homes, built to last',
-    subline: 'Design your ADU in 60 seconds and get a ballpark price, with a free consultation.',
+    subline: 'Design your ADU in 60 seconds and see its starting price, with a free consultation.',
     cta: 'Design your ADU',
     heroPhoto: { src: `${DIR}ext-1bed-luxe.webp`, srcSm: `${DIR}ext-1bed-luxe-sm.webp` },
     heroAlt: `A new one-bedroom backyard ADU with smooth white stucco, black windows and a standing-seam metal roof, in a landscaped backyard ${AI}`,
@@ -116,7 +116,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     projects: PROJECTS,
     closing: {
       headline: 'Together, we’ll build your legacy.',
-      subline: 'Design your ADU, see a ballpark price, and book a free consultation.',
+      subline: 'Design your ADU, see its starting price, and book a free consultation.',
       photo: photo('kitchen-luxe-upgraded', `ADU kitchen with oak cabinets, black window frames and a vaulted ceiling ${AI}`),
     },
     // Their real 5-star Google reviews under the button. The Google listing is "Legacy Builders LA"
@@ -203,12 +203,14 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   bookingStep: {
     headline: 'Book your free consultation',
     priceEyebrow: '{options}',
-    priceNote: 'Ballpark price, not a quote. Legacy Builders sets your firm price after a free consultation and a look at your lot.',
+    priceNote: 'Starting price, not a quote. Legacy Builders sets your firm price after a free consultation and a look at your lot.',
+    // Owner's call (2026-12-12): "Starting from $175,000" (Marty's own figure), not a range.
+    priceDisplay: 'startingFrom',
     bookingTitle: 'A quick {minutes}-minute call. {host} will call you at the time you pick.',
     noRangeText: 'Priced at your free consultation',
     followUpText: 'The Legacy Builders team will call you shortly to talk through your ADU and set up your free consultation.',
     reviewText: 'We book free consultations online with homeowners. Your details are saved, and the {name} team will review them before we can confirm a fit.',
   },
   photoNote: 'Model and room photos are AI-generated example designs. Project photos are real Legacy Builders work.',
-  designDescription: 'A few quick picks, then a ballpark price for your {noun} from {name} and a free consultation.',
+  designDescription: 'A few quick picks, then the starting price for your {noun} from {name} and a free consultation.',
 };

@@ -50,7 +50,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { contractor, view } = data;
   const image = new URL(view.main.srcSm ?? view.main.src, `${siteUrl()}/`).toString();
   const title = `A ${view.noun} design from ${contractor.contractorName}`;
-  const description = `${view.recap}${view.range ? ` · Ballpark ${view.range}` : ''}. Designed with ${contractor.contractorName}.`;
+  const description = `${view.recap}${view.range ? ` · ${view.priceLabel === 'Ballpark' ? `Ballpark ${view.range}` : view.range}` : ''}. Designed with ${contractor.contractorName}.`;
   return {
     title: { absolute: title },
     description,

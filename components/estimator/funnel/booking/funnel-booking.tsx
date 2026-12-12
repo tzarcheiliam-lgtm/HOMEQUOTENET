@@ -71,7 +71,7 @@ export function FunnelBookingScreen({
     setDemoFinancing((was) => was || on);
   }, []);
 
-  const range = priceRange(result.estimate);
+  const range = priceRange(result.estimate, step.priceDisplay);
   // HomeQuote calendar (the lead route's booking ticket) first; an external link only without one.
   const ticket = result.qualified ? result.bookingTicket : undefined;
   const calendarUrl = result.qualified && !ticket ? result.calendarUrl : undefined;
@@ -105,7 +105,7 @@ export function FunnelBookingScreen({
   return (
     <div className="w-full" data-funnel-booking="">
       <h1 id={headingId} tabIndex={-1} className="fn-h1 text-balance outline-none">
-        {renter ? 'Your ballpark estimate' : step.headline}
+        {renter ? (step.priceDisplay === 'startingFrom' ? 'Your starting price' : 'Your ballpark estimate') : step.headline}
       </h1>
 
       {/* Price card */}

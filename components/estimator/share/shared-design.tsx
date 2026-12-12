@@ -38,8 +38,8 @@ export function SharedDesign({ contractor, spec, view }: { contractor: Contracto
         />
 
         {view.range ? (
-          <section aria-label="Ballpark price" className="mt-4 rounded-[16px] bg-white p-5 shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" data-shared-range="">
-            <p className="text-[12px] font-medium uppercase leading-4 tracking-[0.06em] text-[var(--fn-muted)]">Ballpark</p>
+          <section aria-label={`${view.priceLabel} price`} className="mt-4 rounded-[16px] bg-white p-5 shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" data-shared-range="">
+            <p className="text-[12px] font-medium uppercase leading-4 tracking-[0.06em] text-[var(--fn-muted)]">{view.priceLabel}</p>
             <p className="mt-2 text-[clamp(26px,7.6vw,31px)] font-medium leading-[1.1] tracking-[-0.02em] tabular-nums">{view.range}</p>
             <p className="mt-2 text-[14.5px] leading-[21px] text-[var(--fn-text)] [text-wrap:pretty]">
               {spec.bookingStep.priceNote}

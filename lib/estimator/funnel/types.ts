@@ -305,6 +305,11 @@ export type FunnelBookingStep = {
   /** Instead of a range when nothing priced was picked. Default: "Priced at your free on-site visit". */
   noRangeText?: string;
   /**
+   * How the price shows to the homeowner (booking screen and shared design link):
+   * 'range' (default) "$175,000 – $196,000", or 'startingFrom' "Starting from $175,000" (the low end).
+   */
+  priceDisplay?: 'range' | 'startingFrom';
+  /**
    * Qualified without a calendar to book on: what happens next. Default: "We’ll call you
    * within one business day to talk through it and set up your free on-site estimate."
    */

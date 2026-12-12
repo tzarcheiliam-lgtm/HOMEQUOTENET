@@ -347,3 +347,11 @@ export function formatUsd(amount: number): string {
 export function formatRange(low: number, high: number): string {
   return low === high ? formatUsd(low) : `${formatUsd(low)} – ${formatUsd(high)}`;
 }
+
+/** A funnel price as the homeowner sees it: the range, or "Starting from $12,000" (the low end). */
+export function formatFunnelPrice(low: number, high: number, display: 'range' | 'startingFrom' = 'range'): string {
+  return display === 'startingFrom' ? `Starting from ${formatUsd(low)}` : formatRange(low, high);
+}
+
+/** The small label over a shared design's price. */
+export const funnelPriceLabel = (display: 'range' | 'startingFrom' = 'range') => (display === 'startingFrom' ? 'Starting price' : 'Ballpark');

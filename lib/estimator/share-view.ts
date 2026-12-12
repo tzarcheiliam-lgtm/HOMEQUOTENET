@@ -5,7 +5,7 @@
  * link is signed (verified by the page on the server), the ballpark range.
  * Pure: the page and the tests use it.
  */
-import { formatRange } from '@/lib/estimator/engine';
+import { formatFunnelPrice, funnelPriceLabel } from '@/lib/estimator/engine';
 import { designNoun } from '@/lib/estimator/share';
 import { activeSteps, estimateFunnel, funnelPhoto, normalizeFunnelSelection } from '@/lib/estimator/funnel/engine';
 import type { FunnelSelection, FunnelSpec } from '@/lib/estimator/funnel/types';
@@ -23,8 +23,10 @@ export interface SharedDesignView {
   main: { src: string; srcSm?: string; alt: string };
   /** "Classic · Luxe · Zero-edge spa" */
   recap: string;
-  /** "$85,000 – $110,000", only for a signed link. */
+  /** "$85,000 – $110,000" (or "Starting from $85,000"), only for a signed link. */
   range: string | null;
+  /** "Ballpark" or "Starting price": the label over the price. */
+  priceLabel: string;
   /** "pool" / "bathroom" */
   noun: string;
 }
@@ -47,7 +49,7 @@ export function sharedDesignView(spec: FunnelSpec, template: EstimatorTemplate, 
   let range: string | null = null;
   if (verified) {
     const total = estimateFunnel(spec, template, selection).total;
-    range = total && total.high > 0 ? formatRange(total.low, total.high) : null;
+    range = total && total.high > 0 ? formatFunnelPrice(total.low, total.high, spec.bookingStep.priceDisplay) : null;
   }
-  return { picks, main, recap, range, noun: designNoun(template.trade) };
+  return { picks, main, recap, range, priceLabel: funnelPriceLabel(spec.bookingStep.priceDisplay), noun: designNoun(template.trade) };
 }

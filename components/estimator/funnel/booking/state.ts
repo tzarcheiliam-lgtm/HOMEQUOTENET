@@ -1,5 +1,5 @@
 import { calendarFrameUrl } from '@/components/estimator/configurator/result/booking-state';
-import { formatRange } from '@/lib/estimator/engine';
+import { formatFunnelPrice } from '@/lib/estimator/engine';
 import { pickedOptions } from '@/lib/estimator/funnel/engine';
 import type { FunnelSelection, FunnelSpec } from '@/lib/estimator/funnel/types';
 import type { Estimate } from '@/lib/estimator/types';
@@ -17,9 +17,13 @@ export function priceEyebrow(spec: Pick<FunnelSpec, 'steps' | 'bookingStep'>, se
   return spec.bookingStep.priceEyebrow.replace('{options}', picks.join(' · '));
 }
 
-/** "$65,000 – $106,500", or null when the estimate has no range (then the screen says it is priced on site). */
-export function priceRange(estimate: Pick<Estimate, 'low' | 'high'>): string | null {
-  return estimate.low !== null && estimate.high !== null && estimate.high > 0 ? formatRange(estimate.low, estimate.high) : null;
+/**
+ * "$65,000 – $106,500" (or "Starting from $65,000" with display 'startingFrom'), or null when the
+ * estimate has no range (then the screen says it is priced on site).
+ */
+export function priceRange(estimate: Pick<Estimate, 'low' | 'high'>, display: 'range' | 'startingFrom' = 'range'): string | null {
+  if (estimate.low === null || estimate.high === null || estimate.high <= 0) return null;
+  return formatFunnelPrice(estimate.low, estimate.high, display);
 }
 
 /**

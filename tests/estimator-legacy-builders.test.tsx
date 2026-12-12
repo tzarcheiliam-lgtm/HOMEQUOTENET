@@ -53,7 +53,11 @@ vi.mock('@/lib/meta/capi', async (orig) => ({ ...(await orig<typeof import('@/li
 import { POST } from '@/app/api/estimator/[slug]/lead/route';
 import EstimatorPage, { generateMetadata as landingMetadata } from '@/app/(estimator)/estimator/[slug]/page';
 import FunnelDesignPage from '@/app/(estimator)/estimator/[slug]/design/page';
+import { FunnelBookingScreen } from '@/components/estimator/funnel/booking/funnel-booking';
+import { priceRange } from '@/components/estimator/funnel/booking/state';
 import { missingFunnelPhotos } from '@/components/estimator/funnel/photo-files';
+import type { FunnelLeadResult } from '@/components/estimator/funnel/screens';
+import { sharedDesignView } from '@/lib/estimator/share-view';
 import { funnelThemeStyle } from '@/components/estimator/funnel/theme';
 import { publicTemplate } from '@/lib/estimator/config';
 import { activeSteps, allFunnelSelections, estimateFunnel, funnelAnswers, funnelPhoto, normalizeFunnelSelection } from '@/lib/estimator/funnel/engine';
@@ -117,6 +121,27 @@ describe('the Legacy Builders estimator', () => {
     // HomeQuote's own ADU page keeps its own prices.
     const adu = getEstimator('adu')!.template;
     expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(175_000);
+  });
+
+  it('shows "Starting from" Marty’s own figure, not a range (booking screen and shared design)', () => {
+    expect(SPEC.bookingStep.priceDisplay).toBe('startingFrom');
+    expect(priceRange({ low: 175_000, high: 196_000 }, 'startingFrom')).toBe('Starting from $175,000');
+    // Other funnels keep the range.
+    expect(priceRange({ low: 175_000, high: 196_000 })).toBe('$175,000 – $196,000');
+    const sel = normalizeFunnelSelection(SPEC, { model: '3bed', finish: 'standard', kitchen: 'standard', bath: 'standard', storage: 'standard' });
+    const estimate = estimateFunnel(SPEC, template, sel).estimate;
+    const result: FunnelLeadResult = { estimate, qualified: true, bookingTicket: 'ticket', selection: sel, homeowner: 'yes', contact: { firstName: 'Sam', lastName: 'Lee', email: 'sam@example.test' } };
+    const html = renderToStaticMarkup(
+      <FunnelBookingScreen slug="legacy-builders" spec={SPEC} contractor={contractor} template={publicTemplate(template, contractor)} selection={sel} embedded={false} headingId="h" result={result} />,
+    );
+    const t = text(html);
+    expect(t).toContain('Starting from $410,000');
+    expect(t).toContain('Starting price, not a quote.');
+    expect(t).not.toContain('$460,000');
+    expect(t).not.toMatch(/ballpark/i);
+    const shared = sharedDesignView(SPEC, template, sel, true);
+    expect(shared.range).toBe('Starting from $410,000');
+    expect(shared.priceLabel).toBe('Starting price');
   });
 
   it('black brand colour for every action', () => {
