@@ -148,7 +148,8 @@
     "description": "Answer four quick questions and book a free ADU consultation with Legacy Builders LA, a licensed Los Angeles ADU builder."
   },
   "trackingPixels": {
-    "consentMode": "opt_out"
+    "consentMode": "opt_out",
+    "metaPixelId": "1001098879313815"
   },
   "calendarProvider": "homequote",
   "thankYouPage": {
