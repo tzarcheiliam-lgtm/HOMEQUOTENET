@@ -237,7 +237,8 @@ export async function findPlaceId(match: GoogleBusinessMatch, key: string, fetch
   const body = (await getJson(fetchImpl, 'lookup', SEARCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': SEARCH_FIELDS },
-    body: JSON.stringify({ textQuery: match.query, pageSize: 10, languageCode: 'en', regionCode: 'US' }),
+    // Service-area businesses (no public address) are left out of Text Search unless asked for.
+    body: JSON.stringify({ textQuery: match.query, pageSize: 10, languageCode: 'en', regionCode: 'US', includePureServiceAreaBusinesses: true }),
   })) as { places?: SearchPlace[] };
   const id = pickPlace(body.places, match);
   if (!id) console.warn('[estimator-reviews] no strict match', JSON.stringify({ query: match.query, candidates: describeCandidates(body.places) }));
