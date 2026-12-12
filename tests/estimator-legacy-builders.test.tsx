@@ -101,26 +101,26 @@ describe('the Legacy Builders estimator', () => {
     }
   });
 
-  it('prices are Marty’s own sheet: base per model plus flat upgrades, each a range from his figure to ~12% above', () => {
+  it('prices: base halfway between Marty’s sheet and Buildoly, Marty’s own flat upgrades, each a range from the figure to ~12% above', () => {
     const at = (sel: FunnelSelection) => estimateFunnel(SPEC, template, normalizeFunnelSelection(SPEC, sel)).total;
     const std = { finish: 'standard', kitchen: 'standard', bath: 'standard', storage: 'standard' };
     const top = { finish: 'luxe', kitchen: 'upgraded', bath: 'upgraded', storage: 'more' };
-    expect(at({ model: 'studio', ...std })).toMatchObject({ low: 175_000, high: 196_000 });
-    expect(at({ model: '1bed', ...std })).toMatchObject({ low: 210_000, high: 236_000 });
-    expect(at({ model: '2bed', ...std })).toMatchObject({ low: 315_000, high: 353_000 });
-    expect(at({ model: '3bed', ...std })).toMatchObject({ low: 410_000, high: 460_000 });
-    // Studio: no storage step. 175 + 25 + 19 + 5 = 224k.
-    expect(at({ model: 'studio', ...top })!.low).toBe(224_000);
-    // 3 bed with every upgrade: 410 + 25 + 19 + 5 + 3.5 = 462.5k (rounded to the nearest thousand).
-    expect(at({ model: '3bed', ...top })!.low).toBe(462_000);
+    expect(at({ model: 'studio', ...std })).toMatchObject({ low: 170_000, high: 191_000 });
+    expect(at({ model: '1bed', ...std })).toMatchObject({ low: 203_000, high: 228_000 });
+    expect(at({ model: '2bed', ...std })).toMatchObject({ low: 293_000, high: 329_000 });
+    expect(at({ model: '3bed', ...std })).toMatchObject({ low: 385_000, high: 432_000 });
+    // Studio: no storage step. 170 + 25 + 19 + 5 = 219k.
+    expect(at({ model: 'studio', ...top })!.low).toBe(219_000);
+    // 3 bed with every upgrade: 385 + 25 + 19 + 5 + 3.5 = 437.5k (rounded down to the thousand).
+    expect(at({ model: '3bed', ...top })!.low).toBe(437_000);
     // Each upgrade on its own, on the two bedroom (a different size tier from the studio).
-    expect(at({ model: '2bed', ...std, finish: 'luxe' })!.low).toBe(340_000);
-    expect(at({ model: '2bed', ...std, kitchen: 'upgraded' })!.low).toBe(334_000);
-    expect(at({ model: '2bed', ...std, bath: 'upgraded' })!.low).toBe(320_000);
-    expect(at({ model: '2bed', ...std, storage: 'more' })!.low).toBe(318_000);
+    expect(at({ model: '2bed', ...std, finish: 'luxe' })!.low).toBe(318_000);
+    expect(at({ model: '2bed', ...std, kitchen: 'upgraded' })!.low).toBe(312_000);
+    expect(at({ model: '2bed', ...std, bath: 'upgraded' })!.low).toBe(298_000);
+    expect(at({ model: '2bed', ...std, storage: 'more' })!.low).toBe(296_000);
     // HomeQuote's own ADU page keeps its own prices.
     const adu = getEstimator('adu')!.template;
-    expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(175_000);
+    expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(170_000);
   });
 
   it('shows "Starting from" Marty’s own figure, not a range (booking screen and shared design)', () => {
@@ -135,12 +135,12 @@ describe('the Legacy Builders estimator', () => {
       <FunnelBookingScreen slug="legacy-builders" spec={SPEC} contractor={contractor} template={publicTemplate(template, contractor)} selection={sel} embedded={false} headingId="h" result={result} />,
     );
     const t = text(html);
-    expect(t).toContain('Starting from $410,000');
+    expect(t).toContain('Starting from $385,000');
     expect(t).toContain('Starting price, not a quote.');
-    expect(t).not.toContain('$460,000');
+    expect(t).not.toContain('$432,000');
     expect(t).not.toMatch(/ballpark/i);
     const shared = sharedDesignView(SPEC, template, sel, true);
-    expect(shared.range).toBe('Starting from $410,000');
+    expect(shared.range).toBe('Starting from $385,000');
     expect(shared.priceLabel).toBe('Starting price');
   });
 

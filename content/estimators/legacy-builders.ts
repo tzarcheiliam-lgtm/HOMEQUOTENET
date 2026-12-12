@@ -3,13 +3,15 @@ import type { ContractorEstimatorConfig, OptionOverride, Price } from '@/lib/est
 import { LEGACY_BUILDERS_FUNNEL } from './legacy-builders-funnel';
 
 /**
- * Marty's own ballpark prices (his "ADU Ballpark Pricing" sheet, returned 2026-12-12), in dollars. The sheet's
- * figures are in thousands (175 = $175,000). Base = the standard build, all-in; each upgrade is a flat amount
- * added to any model. As everywhere in the ADU template, a figure is shown as a range from it to about 12%
+ * Prices in dollars. Upgrades are Marty's own ("ADU Ballpark Pricing" sheet, returned 2026-12-12; figures in
+ * thousands). Base prices were set by the owner on 2026-12-12 halfway between Marty's sheet and Buildoly's
+ * published starting prices, to compete with Buildoly (Marty's sheet: studio 175 / 1 bed 210 / 2 bed 315 /
+ * 3 bed 410; Buildoly: 165 / 195 / 270 / 360). Base = the standard build, all-in; each upgrade is a flat amount
+ * added to any model. The homeowner sees "Starting from" the low end (bookingStep.priceDisplay). As everywhere in the ADU template, a figure is shown as a range from it to about 12%
  * above it (a ballpark is never one number); the range is only revealed after the contact step.
  */
 export const LEGACY_BUILDERS_PRICES = {
-  base: { studio: 175_000, '1bed': 210_000, '2bed': 315_000, '3bed': 410_000 } satisfies Record<AduModel, number>,
+  base: { studio: 170_000, '1bed': 203_000, '2bed': 293_000, '3bed': 385_000 } satisfies Record<AduModel, number>,
   upgrade: { finish: 25_000, kitchen: 19_000, bath: 5_000, storage: 3_500 } satisfies Record<AduUpgrade, number>,
 };
 
@@ -35,7 +37,7 @@ function priceOverrides(): Record<string, OptionOverride> {
  *
  * Leads file under the "legacy-builders" client funnel (content/funnels/clients/legacy-builders-la.json,
  * contractor Legacy Builders LA), which must be published in HomeQuote before the page takes leads.
- * Prices are Marty's own (LEGACY_BUILDERS_PRICES above, set as option overrides), so pricesConfirmed is
+ * Prices are set for this contractor (LEGACY_BUILDERS_PRICES above, set as option overrides), so pricesConfirmed is
  * true: the page is indexable and shows no "example prices" note.
  */
 export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
