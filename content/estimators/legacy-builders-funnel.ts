@@ -8,7 +8,7 @@ import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templ
  * as a builder's own Buildoly-style site:
  *
  * - Landing: Buildoly's homepage sections (intro beside a floor plan, the four models, "standard
- *   in every home", a timeline, three real Legacy Builders projects, a closing photo), the Legacy
+ *   in every home", no timeline, three real Legacy Builders projects, a closing photo), the Legacy
  *   Builders wordmark, its licence and phone, its Google reviews, and its black brand colour.
  * - Photos (public/estimator/legacy-builders/, scripts/generate-legacy-builders-adu-photos.mjs):
  *   Buildoly-style eye-level renders of ONE landscaped backyard, every model in Standard and Luxe,
@@ -111,17 +111,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
         { title: 'A finished bathroom', text: 'Tiled tub and shower, a quartz vanity and clean modern fixtures.', photo: photo('bath-standard', `ADU bathroom with a tiled tub and shower ${AI}`) },
       ],
     },
-    // Their site's process ("01 Design · 02 Permit · 03 Build") with typical months. No guarantee is claimed.
-    timeline: {
-      heading: 'From first call to move-in',
-      items: [
-        { when: 'Week 1', title: 'Design', text: 'We visit your lot, help you pick and adjust your plan, and give you a detailed estimate the same week.' },
-        { when: 'Months 1 to 4', title: 'Permits', text: 'Our team prepares the plans and walks them through your city’s approvals.' },
-        { when: 'Months 4 to 9', title: 'Build', text: 'We manage the whole build under one license, from foundation to finishes.' },
-        { when: 'Month 9+', title: 'Move in', text: 'A final walkthrough, then the keys to your new backyard home.' },
-      ],
-      note: 'A typical project. Actual timelines vary by city, lot and scope.',
-    },
+    // No timeline section: build timelines are discussed in the consultation, never promised on the page (owner, 2026-12-12).
     projectsNote: 'Real ADUs we built, photographed as built.',
     projects: PROJECTS,
     closing: {

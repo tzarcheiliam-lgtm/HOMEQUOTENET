@@ -10,7 +10,7 @@ import { consentText, funnelSchema } from '@/lib/funnels/schema';
 /**
  * Legacy Builders LA's own ADU estimator (/estimator/legacy-builders): HomeQuote's ADU funnel
  * (same steps, option ids, answers and prices) with the builder's brand, licence, phone and a
- * Buildoly-style landing (intro, models, standards, timeline, real projects, closing), its own
+ * Buildoly-style landing (intro, models, standards, real projects, closing; no timeline), its own
  * photo set, and leads through the "legacy-builders" client funnel (database faked).
  */
 
@@ -173,7 +173,11 @@ describe('pages', () => {
     expect(html).toContain('alt="Legacy Builders LA"');
     expect(html).toContain(encodeURIComponent('/estimator/legacy-builders/logo.png'));
     expect(html).toContain('--fn-blue:#111111');
-    for (const heading of ['Pick your ADU', 'Standard in every Legacy Builders ADU', 'From first call to move-in', 'Recent Legacy Builders LA projects']) expect(t).toContain(heading);
+    for (const heading of ['Pick your ADU', 'Standard in every Legacy Builders ADU', 'Recent Legacy Builders LA projects']) expect(t).toContain(heading);
+    // No build timeline anywhere: it is discussed in the consultation (owner, 2026-12-12).
+    expect(t).not.toContain('From first call to move-in');
+    expect(html).not.toContain('id="fn-timeline"');
+    expect(t).not.toMatch(/\b(weeks?|months?)\b/i);
     for (const id of ['studio', '1bed', '2bed', '3bed']) expect(html).toContain(`href="/estimator/legacy-builders/design?step=1&amp;model=${id}"`);
     expect(t).toContain('CSLB #1126676');
     // No price on the landing (revealed only after the contact step).
