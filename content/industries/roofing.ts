@@ -17,7 +17,7 @@ export const roofingIndustry: IndustryPage = {
     subheadline:
       'HomeQuote helps roofing companies generate homeowner inquiries, follow up quickly, and book qualified estimates onto your calendar.',
     support:
-      'Replacements, repairs and inspections, filtered to the roof types and areas you serve. You pay per qualified booked appointment.',
+      'Replacements, repairs and inspections, filtered to the roof types and areas you serve. One flat monthly management fee; ad spend is paid separately to the ad platform.',
   },
 
   cta: 'Get More Roofing Appointments',
@@ -112,9 +112,9 @@ export const roofingIndustry: IndustryPage = {
   },
 
   seo: {
-    title: 'Roofing Lead Generation & Booked Roofing Estimates',
+    title: 'Roofing Lead Generation & Marketing',
     description:
-      'HomeQuote Network generates, qualifies and books homeowners asking for roof replacement, repair and inspections onto roofing companies’ calendars. Pay per qualified booked appointment.',
+      'HomeQuote Network runs ads and follow-up for Southern California roofing companies and books qualified appointments on your calendar. Flat monthly fee.',
     ogHeadline: 'Booked Roofing Appointments',
     ogSubline: 'Estimates on your calendar, not phone numbers',
   },

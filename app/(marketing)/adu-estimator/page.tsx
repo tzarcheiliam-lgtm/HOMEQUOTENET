@@ -2,26 +2,30 @@ import type { Metadata } from 'next';
 import { site } from '@/content/site';
 import { Container } from '@/components/marketing/primitives';
 import { AduEstimator } from '@/components/marketing/adu-estimator';
-import { baseOpenGraph } from '@/lib/site-metadata';
+import { baseOpenGraph, defaultOgImage } from '@/lib/site-metadata';
+import { JsonLd, breadcrumbList, webPage } from '@/components/marketing/json-ld';
 
 export const metadata: Metadata = {
-  title: 'ADU Price Estimator',
+  title: 'ADU Cost Calculator & Price Estimator',
   description:
-    'Answer a few questions and get an instant starting price for a new detached ADU or a garage conversion, with a monthly payment calculator.',
+    'How much does an ADU cost? Answer a few questions for an instant starting price on a detached ADU or garage conversion, plus a monthly payment estimate.',
   alternates: { canonical: '/adu-estimator' },
   robots: { index: true, follow: true },
   openGraph: {
     ...baseOpenGraph,
-    title: `ADU Price Estimator · ${site.name}`,
+    title: `ADU Cost Estimator · ${site.name}`,
     description: 'Get an instant starting price for an ADU or garage conversion.',
     url: `${site.url}/adu-estimator`,
+    images: [defaultOgImage],
   },
-  twitter: { card: 'summary_large_image', title: `ADU Price Estimator · ${site.name}` },
+  twitter: { card: 'summary_large_image', title: `ADU Cost Estimator · ${site.name}`, images: [defaultOgImage.url] },
 };
 
 export default function AduEstimatorPage() {
   return (
     <section className="relative isolate overflow-x-clip hq-grid">
+      <JsonLd data={webPage({ path: '/adu-estimator', name: 'ADU Cost Calculator & Price Estimator', description: 'How much does an ADU cost? Answer a few questions for an instant starting price on a detached ADU or garage conversion, plus a monthly payment estimate.' })} />
+      <JsonLd data={breadcrumbList([{ name: 'ADU cost estimator', path: '/adu-estimator' }])} />
       <div className="hq-glow" aria-hidden="true" />
       <Container className="relative pb-28 pt-14 sm:pt-20 lg:pb-20">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--hq-accent-bright)]">

@@ -17,6 +17,9 @@ import {
   PhotoCredits,
 } from './industry-sections';
 import { baseOpenGraph } from '@/lib/site-metadata';
+import Link from 'next/link';
+import { locationPages } from '@/content/locations';
+import { Container } from './primitives';
 
 /** Title, description, canonical and Open Graph for an industry route. */
 export function industryMetadata(industry: IndustryPage): Metadata {
@@ -97,6 +100,7 @@ export function IndustryLandingPage({ industry }: { industry: IndustryPage }) {
       />
       <IndustryApplySection industry={industry} />
       <FaqSection items={industry.faq} />
+      <MarketLinks industry={industry} />
       <FinalCta
         photo={industry.imagery.hero}
         objectClassName={industry.imagery.heroPosition}
@@ -107,5 +111,37 @@ export function IndustryLandingPage({ industry }: { industry: IndustryPage }) {
       />
       <PhotoCredits industry={industry} />
     </>
+  );
+}
+
+/**
+ * Links down to this trade's city pages (/pool-contractors/san-diego, …), so
+ * every city page is one click from its trade page. Renders nothing for a
+ * trade without city pages.
+ */
+function MarketLinks({ industry }: { industry: IndustryPage }) {
+  const pages = locationPages.filter((l) => l.tradeSlug === industry.slug);
+  if (pages.length === 0) return null;
+  return (
+    <section aria-labelledby="markets-heading" className="border-t border-[var(--hq-line)] py-16 sm:py-20">
+      <Container>
+        <h2 id="markets-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {industry.navLabel} marketing by market
+        </h2>
+        <ul className="mt-8 grid gap-3 sm:grid-cols-3">
+          {pages.map((l) => (
+            <li key={l.path}>
+              <Link
+                href={l.path}
+                className="hq-card block p-5 text-[15px] font-semibold transition-colors hover:border-[var(--hq-text-dim)]"
+              >
+                {l.cityLabel}
+                <span className="mt-1 block text-sm font-normal text-[var(--hq-text-muted)]">{l.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Container>
+    </section>
   );
 }

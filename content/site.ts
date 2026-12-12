@@ -46,6 +46,8 @@ export const site = {
 
   footerLinks: {
     company: [
+      { label: 'Guides for contractors', href: '/guides' },
+      { label: 'Appointment standards', href: '/lead-standards' },
       { label: 'Contractor application', href: '/apply' },
       { label: 'Homeowners: book a visit', href: '/book' },
     ],

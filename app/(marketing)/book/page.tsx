@@ -6,7 +6,8 @@ import { generalContractorPhotos as photos } from '@/content/industry-photos';
 import { photos as poolPhotos } from '@/content/photos';
 import { HomePicker, type PickerCategory } from '@/components/marketing/home-picker';
 import { ProjectFinder } from '@/components/marketing/project-finder';
-import { baseOpenGraph } from '@/lib/site-metadata';
+import { baseOpenGraph, defaultOgImage } from '@/lib/site-metadata';
+import { JsonLd, breadcrumbList } from '@/components/marketing/json-ld';
 import '../home.css';
 
 const title = 'Book a Remodeling Appointment | HomeQuote Network';
@@ -17,8 +18,8 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description,
   alternates: { canonical: '/book' },
-  openGraph: { ...baseOpenGraph, title, description, url: `${site.url}/book` },
-  twitter: { card: 'summary_large_image', title, description },
+  openGraph: { ...baseOpenGraph, title, description, url: `${site.url}/book`, images: [defaultOgImage] },
+  twitter: { card: 'summary_large_image', title, description, images: [defaultOgImage.url] },
 };
 
 /**
@@ -84,19 +85,21 @@ function StripRow({ reverse = false }: { reverse?: boolean }) {
 export default function HomePage() {
   return (
     <div className="ho">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'Organization',
-            name: site.name,
-            url: site.url,
-            logo: `${site.url}/brand/homequote-logo-primary-horizontal-transparent.png`,
-            description,
-          }),
+      {/* Homeowner-side service; the company itself is described once, on the homepage (#organization). */}
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: 'Free in-home remodeling consultation booking',
+          serviceType: 'Home remodeling appointment booking',
+          description,
+          url: `${site.url}/book`,
+          provider: { '@type': 'Organization', '@id': `${site.url}/#organization`, name: site.name, url: site.url },
+          areaServed: { '@type': 'AdministrativeArea', name: 'Southern California' },
+          audience: { '@type': 'Audience', audienceType: 'Homeowners' },
         }}
       />
+      <JsonLd data={breadcrumbList([{ name: 'Book a visit', path: '/book' }])} />
 
       {/* Hero: the question is the page */}
       <section id="start" className="mx-auto w-full max-w-7xl scroll-mt-20 px-5 pb-20 pt-10 sm:px-8 sm:pt-14 lg:pb-28">
@@ -106,11 +109,12 @@ export default function HomePage() {
           intro={
             <>
           <h1 className="ho-display ho-words max-w-5xl text-[clamp(3rem,8vw,6.25rem)]">
+            {/* Real spaces between the animated words, so crawlers and screen readers read "What are we remodeling?", not one run-on word. */}
             {headline.map((w, i) => (
               <span key={i} style={{ ['--w' as string]: i }}>
                 {w}
               </span>
-            ))}
+            )).flatMap((el, i) => (i === 0 ? [el] : [' ', el]))}
           </h1>
           <p
             className="ho-fade mb-10 mt-5 max-w-2xl text-lg leading-8 text-[var(--ho-ink-soft)] sm:text-xl"

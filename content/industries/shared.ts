@@ -48,7 +48,7 @@ export const coreReasons = [
   {
     title: 'Appointments, not phone numbers',
     description:
-      'You are paying for a homeowner booked into a time slot, not a list of contacts for your team to work through.',
+      'The work is a homeowner booked into a time slot on your calendar, not a list of contacts for your team to work through.',
   },
   {
     title: 'You set the filters',
@@ -58,17 +58,17 @@ export const coreReasons = [
   {
     title: 'A written standard',
     description:
-      'What counts as a qualified booked appointment is documented up front, so a disputed appointment is a defined question.',
+      'What counts as a qualified booked appointment is documented up front, so a booking that misses it is a defined question, not an argument.',
   },
   {
-    title: 'No retainer to start',
+    title: 'One flat monthly fee',
     description:
-      'The standard programme is priced per booked appointment. Pricing is confirmed with you before anything runs.',
+      'We run the ads, landing pages and follow-up for a flat monthly management fee. Ad spend is paid separately, directly to the ad platform, and pricing is confirmed before launch.',
   },
   {
-    title: 'Start with a defined test',
+    title: 'Start with a defined scope',
     description:
-      'Begin with an agreed number of appointments for your market and judge them against your own numbers.',
+      'Begin with an agreed market, service list and calendar availability, and judge the bookings against your own numbers.',
   },
   {
     title: 'Fits your calendar and CRM',
@@ -85,7 +85,7 @@ export function coreFaq(trade: string, jobs: string): FaqItem[] {
   return [
     {
       question: `How does HomeQuote generate ${trade} leads?`,
-      answer: `We create and pay for homeowner acquisition campaigns, aimed at people in your service area asking about ${jobs}. Homeowners submit their project details, and our team follows up from there.`,
+      answer: `We build and run the homeowner acquisition campaigns, aimed at people in your service area asking about ${jobs}. Homeowners submit their project details, and our team follows up from there.`,
     },
     {
       question: 'How are homeowners qualified?',
@@ -95,7 +95,7 @@ export function coreFaq(trade: string, jobs: string): FaqItem[] {
     {
       question: 'Are appointments guaranteed to close?',
       answer:
-        'No. We do not guarantee attendance, estimates, sales, revenue or profitability. What we stand behind is that each appointment billed met the agreed qualification and scheduling standard when it was booked. Running the estimate and closing the job is your side.',
+        'No. We do not guarantee attendance, estimates, sales, revenue or profitability. What we hold ourselves to is that each appointment we book meets the agreed qualification and scheduling standard when it is booked. Running the estimate and closing the job is your side.',
     },
     {
       question: 'How quickly do new inquiries get contacted?',
@@ -110,7 +110,7 @@ export function coreFaq(trade: string, jobs: string): FaqItem[] {
     {
       question: 'Do I need a long-term contract?',
       answer:
-        'No. The recommended start is a defined number of appointments for your market, so you can evaluate the programme before scaling. Terms for cancellations, no-shows, replacements and disputes are set out in your agreement before launch.',
+        'Term and cancellation are set out in your service agreement before launch, so you know them in advance. We start with a defined market and service list so you can judge the bookings against your own numbers before widening the scope.',
     },
     {
       question: 'Can HomeQuote work with my existing CRM?',
@@ -118,7 +118,7 @@ export function coreFaq(trade: string, jobs: string): FaqItem[] {
         'Yes. Appointments can be delivered to a shared calendar, through a booking link, or entered directly into your CRM, with an email or SMS notification. The method is confirmed during onboarding.',
     },
     {
-      question: 'How much does each appointment cost?',
+      question: 'How is HomeQuote priced?',
       answer: disclaimers.pricing,
     },
   ];

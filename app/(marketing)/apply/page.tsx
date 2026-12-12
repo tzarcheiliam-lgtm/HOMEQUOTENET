@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ShieldCheck, Clock, FileSignature } from 'lucide-react';
+import { JsonLd, breadcrumbList, webPage } from '@/components/marketing/json-ld';
 import { site } from '@/content/site';
 import { homeContent } from '@/content/home';
 import { Container } from '@/components/marketing/primitives';
@@ -13,21 +14,21 @@ import {
 import { baseOpenGraph } from '@/lib/site-metadata';
 
 export const metadata: Metadata = {
-  title: 'Contractor Application',
+  title: 'Apply: Contractor Marketing Program',
   description:
-    'Apply to check appointment availability in your market. Tell us your project types, service areas, and capacity, and we will confirm what is available.',
+    'Apply to work with HomeQuote Network. Tell us your trade, service area and capacity, and we confirm whether your market is open for our marketing program.',
   alternates: { canonical: '/apply' },
   robots: { index: true, follow: true },
   openGraph: {
     ...baseOpenGraph,
-    title: `Contractor Application · ${site.name}`,
+    title: `Apply: Contractor Marketing Program · ${site.name}`,
     description:
       'Check appointment availability for your market. Project types, service area, and capacity.',
     url: `${site.url}/apply`,
   },
   twitter: {
     card: 'summary_large_image',
-    title: `Contractor Application · ${site.name}`,
+    title: `Apply: Contractor Marketing Program · ${site.name}`,
   },
 };
 
@@ -69,6 +70,8 @@ export default async function ApplyPage({
 
   return (
     <section className="relative isolate overflow-hidden hq-grid">
+      <JsonLd data={webPage({ path: '/apply', name: 'Apply: Contractor Marketing Program', description: 'Apply to work with HomeQuote Network. Tell us your trade, service area and capacity, and we confirm whether your market is open for our marketing program.' })} />
+      <JsonLd data={breadcrumbList([{ name: 'Apply', path: '/apply' }])} />
       <div className="hq-glow" aria-hidden="true" />
       <Container className="relative">
         <div className="grid gap-12 py-16 sm:py-20 lg:grid-cols-12 lg:gap-16">
