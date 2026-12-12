@@ -49,8 +49,10 @@ export async function funnelReviewsFor(contractor: ContractorEstimatorConfig): P
   if (!placesKey()) return null;
   try {
     const result = await cached(contractor.slug, config);
+    if (!result.reviews.length) console.warn('[estimator-reviews] none shown', JSON.stringify({ slug: contractor.slug, placeId: result.placeId, placeIdSource: result.placeIdSource, fiveStar: result.fiveStarCount }));
     return result.reviews.length ? { heading, placeUri: result.placeUri, reviews: result.reviews } : null;
-  } catch {
+  } catch (e) {
+    console.warn('[estimator-reviews] Google failed', JSON.stringify({ slug: contractor.slug, stage: e instanceof ReviewsError ? e.stage : null, status: e instanceof ReviewsError ? e.status : null }));
     return null;
   }
 }

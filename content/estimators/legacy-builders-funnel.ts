@@ -19,8 +19,8 @@ import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templ
  *
  * The option wording matches the price sheet sent to Marty (Google Sheet "Legacy Builders - ADU
  * Ballpark Prices"): base price per model plus Luxe finish, upgraded kitchen, upgraded bath and
- * more closet space. Prices are lib/adu/pricing-config.ts examples until his numbers are in
- * (pricesConfirmed false, noindex).
+ * more closet space. Prices are Marty's own (content/estimators/legacy-builders.ts, pricesConfirmed,
+ * indexable).
  */
 
 const DIR = '/estimator/legacy-builders/';
@@ -129,14 +129,16 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
       subline: 'Design your ADU, see a ballpark price, and book a free consultation.',
       photo: photo('kitchen-luxe-upgraded', `ADU kitchen with oak cabinets, black window frames and a vaulted ceiling ${AI}`),
     },
-    // Their real 5-star Google reviews under the button, when Google finds the business (strict match).
+    // Their real 5-star Google reviews under the button. The Google listing is "Legacy Builders LA"
+    // (share.google link from the owner), a service-area business, so the exact name is the match.
     // Once GET /api/estimator/legacy-builders/reviews/health (admin) reports placeIdSource 'lookup', pin its placeId here.
     reviews: {
       enabled: true,
       heading: 'What Legacy Builders customers say',
       lookup: {
-        query: 'Legacy Builders LA general contractor Los Angeles CA',
-        name: 'Legacy Builders',
+        query: 'Legacy Builders LA',
+        name: 'Legacy Builders LA',
+        exactName: true,
         websiteHost: 'legacy-builders-la.com',
         state: 'CA',
         places: ['Los Angeles'],

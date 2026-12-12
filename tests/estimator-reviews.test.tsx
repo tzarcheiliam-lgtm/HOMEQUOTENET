@@ -164,6 +164,22 @@ describe('matching the business (Text Search)', () => {
     const twin = { ...REAL, id: 'ChIJpoolmastersTWIN00000001', websiteUri: undefined };
     expect(pickPlace([{ ...REAL, websiteUri: undefined }, twin], MATCH)).toBeNull();
   });
+
+  it('exactName: a service-area listing with the exact Google name matches without an address (Legacy Builders LA)', () => {
+    const lb: GoogleBusinessMatch = getEstimator('legacy-builders')!.contractor.funnel!.landing.reviews!.lookup!;
+    expect(lb.exactName).toBe(true);
+    const sab: SearchPlace = { id: 'ChIJlegacyBUILDERSla00001', displayName: { text: 'Legacy Builders LA' } };
+    expect(matchesBusiness(sab, lb).ok).toBe(true);
+    expect(pickPlace([sab], lb)).toBe(sab.id);
+    // Only the exact name: a longer namesake with no address is still rejected.
+    expect(matchesBusiness({ id: 'ChIJlegacyBUILDERSother001', displayName: { text: 'Legacy Builders LA Roofing' } }, lb).ok).toBe(false);
+    // An out-of-state exact namesake is rejected.
+    expect(matchesBusiness({ ...sab, formattedAddress: '1 Main St, Austin, TX 78701, USA', addressComponents: comps('Austin', 'TX', '78701') }, lb).ok).toBe(false);
+    // Two exact-name listings: ambiguous, nothing shown.
+    expect(pickPlace([sab, { ...sab, id: 'ChIJlegacyBUILDERSla00002' }], lb)).toBeNull();
+    // Without the flag (Pool Masters) the no-address listing is still rejected.
+    expect(MATCH.exactName).toBeUndefined();
+  });
 });
 
 describe('loading (fetch mocked)', () => {

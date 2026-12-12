@@ -189,6 +189,8 @@ export function matchesBusiness(place: SearchPlace, match: GoogleBusinessMatch):
   const wantSite = match.websiteHost?.toLowerCase().replace(/^www\./, '');
   const byWebsite = !!(site && wantSite && (site === wantSite || site.endsWith(`.${wantSite}`)));
   if (byWebsite) return { ok: true, byWebsite };
+  // A service-area business hides its address: its exact Google name is enough when configured.
+  if (match.exactName && name === want) return { ok: true, byWebsite: false };
   // Without a website match an address is required (no state at all -> reject).
   if (!state && !address) return no;
 
@@ -237,7 +239,24 @@ export async function findPlaceId(match: GoogleBusinessMatch, key: string, fetch
     headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': SEARCH_FIELDS },
     body: JSON.stringify({ textQuery: match.query, pageSize: 10, languageCode: 'en', regionCode: 'US' }),
   })) as { places?: SearchPlace[] };
-  return pickPlace(body.places, match);
+  const id = pickPlace(body.places, match);
+  if (!id) console.warn('[estimator-reviews] no strict match', JSON.stringify({ query: match.query, candidates: describeCandidates(body.places) }));
+  return id;
+}
+
+/** Public listing facts for the log when the lookup finds no match (never the key or review text). */
+export function describeCandidates(places: SearchPlace[] | undefined) {
+  return (places ?? []).slice(0, 10).map((p) => {
+    const comps = p.addressComponents ?? [];
+    return {
+      id: p.id ?? null,
+      name: p.displayName?.text ?? null,
+      website: host(p.websiteUri),
+      state: comps.find((c) => c.types?.includes('administrative_area_level_1'))?.shortText ?? null,
+      city: comps.find((c) => c.types?.includes('locality'))?.longText ?? null,
+      hasAddress: !!p.formattedAddress,
+    };
+  });
 }
 
 export async function fetchPlaceReviews(placeId: string, key: string, fetchImpl: Fetch = fetch): Promise<{ placeUri: string | null; reviews: GoogleReview[] }> {

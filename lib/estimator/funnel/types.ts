@@ -254,6 +254,12 @@ export type GoogleBusinessMatch = {
   places?: string[];
   /** ZIP codes that count as a match, e.g. ["91403", "91423"]. */
   postalCodes?: string[];
+  /**
+   * When true, a result whose Google name is exactly `name` (case and punctuation
+   * aside) matches even without an address: service-area businesses hide theirs.
+   * The state must still not contradict, and two such results = ambiguous = none.
+   */
+  exactName?: boolean;
 };
 
 export type FunnelContactStep = {
