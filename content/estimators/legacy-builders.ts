@@ -1,9 +1,33 @@
-import type { ContractorEstimatorConfig } from '@/lib/estimator/types';
+import { ADU_MODELS, MODEL_TIER, upgradeQuestionId, type AduModel, type AduUpgrade } from '@/lib/estimator/templates/adu';
+import type { ContractorEstimatorConfig, OptionOverride, Price } from '@/lib/estimator/types';
 import { LEGACY_BUILDERS_FUNNEL } from './legacy-builders-funnel';
 
 /**
+ * Marty's own ballpark prices (his "ADU Ballpark Pricing" sheet, returned 2026-12-12), in dollars. The sheet's
+ * figures are in thousands (175 = $175,000). Base = the standard build, all-in; each upgrade is a flat amount
+ * added to any model. As everywhere in the ADU template, a figure is shown as a range from it to about 12%
+ * above it (a ballpark is never one number); the range is only revealed after the contact step.
+ */
+export const LEGACY_BUILDERS_PRICES = {
+  base: { studio: 175_000, '1bed': 210_000, '2bed': 315_000, '3bed': 410_000 } satisfies Record<AduModel, number>,
+  upgrade: { finish: 25_000, kitchen: 19_000, bath: 5_000, storage: 3_500 } satisfies Record<AduUpgrade, number>,
+};
+
+const range = (amount: number): Partial<Price> => ({ unit: 'flat', low: amount, high: Math.round((amount * 1.12) / 100) * 100 });
+
+/** Option overrides: each model's base, and each upgrade at every size tier (the template prices upgrades per tier). */
+function priceOverrides(): Record<string, OptionOverride> {
+  const out: Record<string, OptionOverride> = {};
+  for (const m of ADU_MODELS) out[`model.${m}`] = { price: range(LEGACY_BUILDERS_PRICES.base[m]) };
+  for (const [upgrade, amount] of Object.entries(LEGACY_BUILDERS_PRICES.upgrade) as [AduUpgrade, number][]) {
+    for (const tier of new Set(Object.values(MODEL_TIER))) out[`${upgradeQuestionId(upgrade, tier)}.yes`] = { price: range(amount) };
+  }
+  return out;
+}
+
+/**
  * Legacy Builders LA's own ADU estimator (/estimator/legacy-builders, + /design, /my-design and the
- * embed): HomeQuote's ADU funnel (trade 'adu', the same template and prices) under the builder's
+ * embed): HomeQuote's ADU funnel (trade 'adu', the same template and steps, with Marty's own prices) under the builder's
  * own name, licence, phone, logo, reviews and Buildoly-style landing (./legacy-builders-funnel.ts).
  *
  * Facts are from legacy-builders-la.com (2026-12-07): "LICENSED, BONDED & INSURED · CSLB #1126676",
@@ -11,8 +35,8 @@ import { LEGACY_BUILDERS_FUNNEL } from './legacy-builders-funnel';
  *
  * Leads file under the "legacy-builders" client funnel (content/funnels/clients/legacy-builders-la.json,
  * contractor Legacy Builders LA), which must be published in HomeQuote before the page takes leads.
- * pricesConfirmed stays false (noindex, "example prices") until Marty's ballpark numbers replace the
- * examples in lib/adu/pricing-config.ts (or per-option overrides here).
+ * Prices are Marty's own (LEGACY_BUILDERS_PRICES above, set as option overrides), so pricesConfirmed is
+ * true: the page is indexable and shows no "example prices" note.
  */
 export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   slug: 'legacy-builders',
@@ -31,6 +55,7 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   funnel: LEGACY_BUILDERS_FUNNEL,
   // Mirrors the client funnel's trackingPixels.consentMode.
   adMeasurement: 'opt_out',
-  pricesConfirmed: false,
+  pricesConfirmed: true,
+  options: priceOverrides(),
   facts: ['Licensed, bonded & insured', 'Design, permits & build under one license', 'Free consultation'],
 };
