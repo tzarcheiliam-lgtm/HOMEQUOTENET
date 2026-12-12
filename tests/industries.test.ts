@@ -59,14 +59,16 @@ describe('industry service options', () => {
 });
 
 describe('industry pages content', () => {
-  it('has the five expected routes, each unique', () => {
+  it('has the seven expected routes, focus trades first, each unique', () => {
     const slugs = industries.map((i) => i.slug);
     expect(slugs).toEqual([
-      'general-contractors',
+      'pool-contractors',
       'roofing',
+      'adu-builders',
+      'general-contractors',
+      'kitchen-bath-remodelers',
       'hvac',
       'fencing',
-      'pool-contractors',
     ]);
     expect(new Set(industries.map((i) => i.key)).size).toBe(industries.length);
   });
@@ -80,10 +82,28 @@ describe('industry pages content', () => {
       expect(industry.reasons).toHaveLength(8);
       expect(industry.faq.length).toBeGreaterThanOrEqual(8);
       expect(new Set(industry.faq.map((f) => f.question)).size).toBe(industry.faq.length);
-      expect(industry.seo.title.length).toBeLessThanOrEqual(70);
-      expect(industry.seo.description.length).toBeLessThanOrEqual(220);
     }
   );
+
+  it.each(industries.map((i) => [i.slug, i] as const))(
+    '%s has a short keyword title and a snippet-sized description',
+    (_slug, industry) => {
+      // The layout appends " · HomeQuote Network" (21 chars) to every title.
+      expect(industry.seo.title.length).toBeLessThanOrEqual(40);
+      expect(industry.seo.description.length).toBeGreaterThanOrEqual(140);
+      expect(industry.seo.description.length).toBeLessThanOrEqual(160);
+      expect(industry.seo.description).toMatch(/Southern California/);
+      expect(industry.seo.description).toMatch(/appointments/);
+      expect(industry.seo.description).toMatch(/flat monthly/i);
+    }
+  );
+
+  it('prices as a flat monthly fee, never per appointment or without a retainer', () => {
+    const banned = /per (qualified )?(booked )?appointment|per lead|pay[- ]per|no (monthly )?(marketing )?retainer|billed|billable/i;
+    for (const industry of industries) {
+      expect(JSON.stringify(industry)).not.toMatch(banned);
+    }
+  });
 
   it.each(industries.map((i) => [i.slug, i] as const))(
     '%s only references images that exist',

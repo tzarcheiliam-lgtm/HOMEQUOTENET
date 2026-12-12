@@ -17,7 +17,7 @@ export const generalContractorsIndustry: IndustryPage = {
     subheadline:
       'HomeQuote helps general contractors connect with homeowners looking for serious remodeling and construction work, then books them onto your calendar.',
     support:
-      'You set the project types and minimum job size. We screen out the small stuff and the not-yet-ready, and you pay per qualified booked appointment.',
+      'You set the project types and minimum job size. We screen out the small stuff and the not-yet-ready, and we run it all for one flat monthly management fee. Ad spend is paid separately to the ad platform.',
   },
 
   cta: 'Get More Remodeling Appointments',
@@ -119,9 +119,9 @@ export const generalContractorsIndustry: IndustryPage = {
   },
 
   seo: {
-    title: 'General Contractor Lead Generation & Remodeling Appointments',
+    title: 'General Contractor Marketing & Leads',
     description:
-      'HomeQuote Network finds, qualifies and books homeowners planning kitchens, baths, additions, ADUs and whole-home remodels onto general contractors’ calendars. Pay per qualified booked appointment.',
+      'HomeQuote Network runs ads and follow-up for Southern California general contractors and books qualified appointments on your calendar. Flat monthly fee.',
     ogHeadline: 'More Remodeling Projects',
     ogSubline: 'Less time chasing leads',
   },

@@ -7,12 +7,13 @@
  * Every statement here must stay consistent with the partner agreement, which
  * is the governing document.
  *
- * The promise is precise, and the precision matters: HomeQuote Network
- * guarantees that anything billed as a booked appointment met the agreed
- * qualification and scheduling standard *at the time it was delivered*. It does
- * not guarantee the homeowner attends, or that the appointment becomes an
- * estimate or a signed job. Do not add close rates, contract values, revenue or
- * ROI to this file.
+ * HomeQuote Network is paid a flat monthly management fee (ad spend is paid
+ * separately, directly to the ad platform), not per appointment. This standard
+ * defines what we book: HomeQuote holds itself to booking only appointments
+ * that met the agreed qualification and scheduling standard *at the time they
+ * were booked*. It does not promise the homeowner attends, or that the
+ * appointment becomes an estimate or a signed job. Do not add prices, close
+ * rates, contract values, revenue or ROI to this file.
  */
 
 export type StandardItem = {
@@ -54,7 +55,7 @@ export const validLeadCriteria: StandardItem[] = [
   {
     title: 'Not fraudulent',
     description:
-      'The appointment was not generated through fraud, bots, purchased lists, or deliberate falsification. Those are never billable.',
+      'The appointment was not generated through fraud, bots, purchased lists, or deliberate falsification. Those never count as a qualified booking.',
   },
   {
     title: 'Within your agreement’s rules',
@@ -81,22 +82,22 @@ export const confirmedBeforeLaunch: StandardItem[] = [
   {
     title: 'The qualification standard',
     description:
-      'The precise criteria an appointment must meet before it is billable, written down before the first one is booked.',
+      'The precise criteria an appointment must meet to count as qualified, written down before the first one is booked.',
   },
   {
-    title: 'Replacement and credit policy',
+    title: 'What happens when a booking misses the standard',
     description:
-      'What happens when an appointment does not meet the agreed standard, and whether it is replaced or credited.',
+      'How a flagged appointment is reviewed, and how we tighten the targeting and follow-up so it is less likely to repeat.',
   },
   {
     title: 'Cancellations, reschedules, and no-shows',
     description:
-      'How each is treated, and which of them qualify for replacement under your agreement.',
+      'How each is treated, and how each is handled under your service agreement.',
   },
   {
-    title: 'Pricing',
+    title: 'Pricing and ad spend',
     description:
-      'Your price per booked appointment, based on project types, market, qualification requirements, and volume.',
+      'Your flat monthly management fee, and your ad budget, which is paid separately and directly to the ad platform.',
   },
   {
     title: 'Service areas',
@@ -115,7 +116,7 @@ export const disputeProcess: StandardItem[] = [
   {
     title: '1. Flag the appointment',
     description:
-      'Report it through the agreed channel within the dispute window in your agreement, with the reason it does not meet the standard.',
+      'Report it through the agreed channel within the review window in your agreement, with the reason it does not meet the standard.',
   },
   {
     title: '2. Review',
@@ -125,7 +126,7 @@ export const disputeProcess: StandardItem[] = [
   {
     title: '3. Resolution',
     description:
-      'If it falls outside the agreed standard, it is resolved under the replacement or credit terms written into your agreement.',
+      'If it falls outside the agreed standard, we tighten the targeting, filters and follow-up behind it, and any further handling follows the terms in your written agreement.',
   },
 ];
 
@@ -134,4 +135,4 @@ export const disputeProcess: StandardItem[] = [
  * stating precisely — it is deliberately narrow.
  */
 export const guaranteeScope =
-  'We guarantee that anything billed as a booked appointment met the agreed qualification and scheduling standard when it was delivered. We do not guarantee attendance or sales. Cancellations, reschedules, unreachable homeowners, duplicates, invalid information, and no-shows are handled under the written replacement and dispute policy in your agreement.';
+  'We hold ourselves to booking only appointments that met the agreed qualification and scheduling standard when they were booked. We do not guarantee attendance or sales. Cancellations, reschedules, unreachable homeowners, duplicates, invalid information, and no-shows are handled under the terms in your written service agreement.';

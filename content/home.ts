@@ -24,7 +24,7 @@ export const homeContent: Niche = {
     subheadline:
       'HomeQuote Network finds homeowners planning remodels, roofing, fencing, HVAC and pool projects, qualifies them against your standard, and books them into your calendar.',
     support:
-      'You pay per qualified booked appointment. No monthly marketing retainer required to get started. Service area, project types and pricing are agreed before launch.',
+      'We run the ads, landing pages and follow-up for a flat monthly management fee. Ad spend is paid separately, directly to the ad platform. Service area, project types and pricing are agreed before launch.',
     trustLine:
       'Built for established contractors with the capacity to run more estimates and close high-value projects.',
   },
@@ -43,9 +43,9 @@ export const homeContent: Niche = {
 
   problems: [
     {
-      title: 'Paying before you know it works',
+      title: 'Fees that are hard to read',
       description:
-        'Most marketing arrangements ask for a monthly retainer before a single homeowner has contacted you. You carry the risk of the test.',
+        'Per-lead pricing and bundled ad budgets make it hard to know what you are paying for. Here it is one flat monthly management fee, with ad spend paid separately to the ad platform.',
     },
     {
       title: 'Buying contact details, not conversations',
@@ -150,7 +150,7 @@ export const homeContent: Niche = {
     {
       question: 'So you book the appointment, not just send contact details?',
       answer:
-        'Correct. We generate the homeowner inquiry, speak to them, qualify them against your standard, and book a specific date and time into your calendar. You are not buying a list to chase. You are paying for an appointment that is already in your calendar.',
+        'Correct. We generate the homeowner inquiry, speak to them, qualify them against your standard, and book a specific date and time into your calendar. You are not getting a list to chase. You get an appointment that is already in your calendar.',
     },
     {
       question: 'What trades do you work with?',
@@ -158,18 +158,18 @@ export const homeContent: Niche = {
         'General contractors and remodelers, roofing, fencing, HVAC and pool contractors. Each has its own page under Industries, and appointments are booked only for the project types you choose.',
     },
     {
-      question: 'How much does each appointment cost?',
+      question: 'How much does it cost?',
       answer: disclaimers.pricing,
     },
     {
-      question: 'Is there a monthly retainer?',
+      question: 'Is it a monthly fee or pay per appointment?',
       answer:
-        'Not for the standard pay-per-appointment programme. You pay for qualified appointments booked into your calendar. A full managed growth engagement, where we build and run the entire acquisition system, is available separately for contractors who want it.',
+        'A flat monthly management fee. We run the ads, landing pages and follow-up, and book qualified homeowners onto your calendar. Ad spend is paid separately, directly to the ad platform, and the fee is confirmed before launch.',
     },
     {
       question: 'What happens if the homeowner does not show up?',
       answer:
-        'No-shows, cancellations and reschedules are handled under the written replacement and dispute policy in your agreement. Those terms are agreed before launch, so the rule is known in advance rather than negotiated afterwards. We do not guarantee attendance. What we stand behind is that the appointment met the agreed standard when it was booked.',
+        'No-shows, cancellations and reschedules are handled under the terms in your written agreement, agreed before launch so the rule is known in advance. We do not guarantee attendance. What we hold ourselves to is that each appointment met the agreed standard when it was booked.',
     },
     {
       question: 'Can I choose my service area?',
@@ -179,12 +179,12 @@ export const homeContent: Niche = {
     {
       question: 'What if an appointment does not meet the standard?',
       answer:
-        'Raise it through the dispute process defined in your agreement, within the dispute window stated there. Replacement or credit terms are agreed before launch so both sides know the rule in advance.',
+        'Flag it through the agreed channel. We review the booking against the standard and tighten the targeting and follow-up behind it. Further terms are in your written agreement, agreed before launch.',
     },
     {
       question: 'Are sales guaranteed?',
       answer:
-        'No. We do not guarantee attendance, estimates, sales, revenue or profitability, and we do not promise any close rate or contract value. We are paid for delivering appointments that met the agreed qualification and scheduling standard. Attending, estimating and closing are your work.',
+        'No. We do not guarantee attendance, estimates, sales, revenue or profitability, and we do not promise any close rate or contract value. What we book is held to the agreed qualification and scheduling standard. Attending, estimating and closing are your work.',
     },
     {
       question: 'How do appointments reach my calendar?',
@@ -192,16 +192,16 @@ export const homeContent: Niche = {
         'By the method that fits your team: a shared calendar, a booking link, or direct entry into your CRM, plus a notification by email or SMS. This is confirmed during onboarding along with your availability and how much notice you need.',
     },
     {
-      question: 'Can we begin with a limited test?',
+      question: 'Can we begin with a limited scope?',
       answer:
-        'Yes, and that is the recommended way to start. We agree on a defined number of appointments for your market and project types so you can evaluate them against your own numbers before scaling.',
+        'Yes, and that is the recommended way to start. We agree on a defined market, project types and calendar availability so you can evaluate the bookings against your own numbers before widening the scope.',
     },
   ],
 
   seo: {
     title: 'Booked Homeowner Appointments for Contractors',
     description:
-      'HomeQuote Network books qualified homeowner appointments into the calendars of remodeling, roofing, fencing, HVAC and pool contractors across Southern California. Pay per qualified booked appointment. No monthly retainer required to start.',
+      'HomeQuote Network books qualified homeowner appointments into the calendars of remodeling, roofing, fencing, HVAC and pool contractors across Southern California. Flat monthly management fee.',
   },
 };
 

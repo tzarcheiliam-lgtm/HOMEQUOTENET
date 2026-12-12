@@ -18,7 +18,7 @@ export const poolIndustry: IndustryPage = {
     subheadline:
       'HomeQuote helps pool contractors generate, qualify, and book homeowners actively looking for pool remodeling and renovation services.',
     support:
-      'You pay per qualified booked appointment. No monthly retainer required to start. Service area, project types and pricing are agreed before launch.',
+      'We run the ads, landing pages and follow-up for a flat monthly management fee; ad spend is paid separately to the ad platform. Service area, project types and pricing are agreed before launch.',
   },
 
   cta: 'Get More Pool Appointments',
@@ -35,7 +35,7 @@ export const poolIndustry: IndustryPage = {
       {
         title: 'Expensive leads that never answer',
         description:
-          'A form fill is not a conversation. Paying for inquiries nobody picks up for is the most expensive way to fill a pipeline.',
+          'A form fill is not a conversation. Ad spend on inquiries nobody picks up for is the most expensive way to fill a pipeline.',
       },
       {
         title: 'Long follow-up cycles',
@@ -104,9 +104,9 @@ export const poolIndustry: IndustryPage = {
   },
 
   seo: {
-    title: 'Pool Contractor Lead Generation & Booked Appointments',
+    title: 'Pool Contractor Marketing & Leads',
     description:
-      'HomeQuote Network generates, qualifies and books pool remodeling homeowners into your calendar across Southern California. Pay per qualified booked appointment, no retainer to start.',
+      'HomeQuote Network runs ads and follow-up for Southern California pool contractors and books qualified appointments on your calendar. Flat monthly fee.',
     ogHeadline: 'Booked Pool Remodeling Appointments',
     ogSubline: 'Qualified homeowners, on your calendar',
   },

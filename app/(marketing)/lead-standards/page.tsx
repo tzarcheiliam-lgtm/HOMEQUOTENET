@@ -53,10 +53,11 @@ export default function LeadStandardsPage() {
               What counts as a qualified booked appointment.
             </h1>
             <p className="mt-6 text-pretty text-lg leading-8 text-[var(--hq-text-muted)]">
-              You are paying for a defined thing: a homeowner who met an agreed
-              standard and agreed to a specific slot in your calendar. This page
-              describes the general standard we work to, what is explicitly not
-              promised, and how a disputed appointment is handled. The governing
+              Every appointment we book onto your calendar should be a defined
+              thing: a homeowner who met an agreed standard and agreed to a
+              specific time. This page describes the general standard we work
+              to, what is explicitly not promised, and what happens when a
+              booking misses it. The governing
               version for your company is the standard written into your partner
               agreement.
             </p>
@@ -142,9 +143,9 @@ export default function LeadStandardsPage() {
         </div>
 
         <Disclosure className="mt-8">
-          The dispute window, the evidence required, and whether an appointment
-          is replaced or credited are defined in your partner agreement. Those
-          terms are agreed before launch, not after a dispute arises.
+          The review window, the evidence needed to flag a booking, and how we
+          adjust targeting and follow-up are defined in your partner agreement.
+          Those terms are agreed before launch, not after a question arises.
         </Disclosure>
       </Section>
 

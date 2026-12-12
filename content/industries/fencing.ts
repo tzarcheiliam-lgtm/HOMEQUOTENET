@@ -17,7 +17,7 @@ export const fencingIndustry: IndustryPage = {
     subheadline:
       'HomeQuote helps fencing companies reach homeowners actively planning installation and replacement projects, and books the estimate for you.',
     support:
-      'Wood, vinyl, aluminum, gates and pool fencing, filtered to the materials, areas and job sizes you want. You pay per qualified booked appointment.',
+      'Wood, vinyl, aluminum, gates and pool fencing, filtered to the materials, areas and job sizes you want. One flat monthly management fee; ad spend is paid separately to the ad platform.',
   },
 
   cta: 'Get More Fencing Appointments',
@@ -118,9 +118,9 @@ export const fencingIndustry: IndustryPage = {
   },
 
   seo: {
-    title: 'Fence Contractor Lead Generation & Booked Estimates',
+    title: 'Fencing Contractor Marketing & Leads',
     description:
-      'HomeQuote Network generates, qualifies and books homeowners planning fence installation, replacement and gates onto fencing companies’ calendars. Pay per qualified booked appointment.',
+      'HomeQuote Network runs ads and follow-up for Southern California fencing companies and books qualified appointments on your calendar. Flat monthly fee.',
     ogHeadline: 'More Fence Installation Jobs',
     ogSubline: 'More booked estimates',
   },

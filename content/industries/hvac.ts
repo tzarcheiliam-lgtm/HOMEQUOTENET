@@ -17,7 +17,7 @@ export const hvacIndustry: IndustryPage = {
     subheadline:
       'HomeQuote helps HVAC companies generate and book homeowner opportunities for high-value replacement, installation and upgrade work.',
     support:
-      'System replacements, heat pumps, mini splits and ductwork, filtered to the work and areas you want. You pay per qualified booked appointment.',
+      'System replacements, heat pumps, mini splits and ductwork, filtered to the work and areas you want. One flat monthly management fee; ad spend is paid separately to the ad platform.',
   },
 
   cta: 'Get More HVAC Appointments',
@@ -123,9 +123,9 @@ export const hvacIndustry: IndustryPage = {
   },
 
   seo: {
-    title: 'HVAC Lead Generation & Booked Appointments',
+    title: 'HVAC Lead Generation & Marketing',
     description:
-      'HomeQuote Network generates, qualifies and books homeowners asking about AC and heating replacement, heat pumps and mini splits onto HVAC companies’ calendars. Pay per qualified booked appointment.',
+      'HomeQuote Network runs ads and follow-up for Southern California HVAC companies and books qualified appointments on your calendar. Flat monthly fee.',
     ogHeadline: 'Keep Your HVAC Calendar Full',
     ogSubline: 'Booked replacement and install appointments',
   },
