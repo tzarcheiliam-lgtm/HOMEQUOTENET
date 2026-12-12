@@ -35,6 +35,9 @@ export const funnelSchema = z.object({
   version: z.literal(1),
   clientName: text,
   clientLogo: z.string().refine(v => /^\/(?!\/)/.test(v) || httpsUrl.safeParse(v).success).optional(),
+  // Optional: the logo is a wordmark that already spells the business name, so the header shows
+  // the logo alone (the name stays for screen readers). Unset keeps the logo + name header.
+  logoIncludesName: z.boolean().optional(),
   primaryColor: readableColor.default('#0038B8'),
   secondaryColor: readableColor.default('#0A1B3D'),
   industry: text,

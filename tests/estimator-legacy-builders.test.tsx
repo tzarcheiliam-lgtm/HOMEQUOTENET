@@ -256,6 +256,13 @@ describe('lead through the legacy-builders client funnel', () => {
     expect(funnelConfig.clientName).toBe('Legacy Builders LA');
     expect(funnelConfig.serviceArea.zipPrefixes).toContain('900');
     expect(funnelConfig.serviceArea.strictStates).toEqual(['CA']);
+    // The ad landing (/estimate/legacy-builders): four short qualifying questions, then contact and booking.
+    expect(funnelConfig.questions.map((q) => q.id)).toEqual(['service', 'zip', 'homeowner', 'timeline']);
+    expect(funnelConfig.logoIncludesName).toBe(true);
+    expect(funnelConfig.primaryColor).toBe('#111111');
+    expect(funnelConfig.trust.license).toContain('CSLB #1126676');
+    expect(funnelConfig.calendarProvider).toBe('homequote');
+    expect(JSON.stringify(funnelConfig)).not.toMatch(/ballpark/i);
   });
 
   it('re-prices the picks on the server, files a qualified lead under Legacy Builders and returns the booking ticket', async () => {

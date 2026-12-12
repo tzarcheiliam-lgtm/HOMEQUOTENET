@@ -2,6 +2,9 @@
   "version": 1,
   "clientName": "Legacy Builders LA",
   "clientLogo": "/estimator/legacy-builders/logo.png",
+  "logoIncludesName": true,
+  "primaryColor": "#111111",
+  "secondaryColor": "#111111",
   "industry": "ADU",
   "serviceArea": {
     "label": "Los Angeles County",
@@ -116,23 +119,6 @@
           "question": "homeowner"
         }
       ]
-    },
-    {
-      "id": "address",
-      "type": "address",
-      "options": [],
-      "headline": "What is the property address?",
-      "showWhen": [
-        {
-          "values": [
-            "yes"
-          ],
-          "operator": "equals",
-          "question": "homeowner"
-        }
-      ],
-      "description": "So we can confirm the project location.",
-      "placeholder": "123 Main St, City, State"
     }
   ],
   "qualificationRules": [
@@ -154,12 +140,12 @@
       ]
     }
   ],
-  "qualifiedMessage": "Great — your ADU looks like a strong fit.",
-  "reviewMessage": "Thanks — your project needs a personal review before we can confirm a fit.",
+  "qualifiedMessage": "Great, your ADU looks like a strong fit.",
+  "reviewMessage": "Thanks. Our team will take a quick look at your project before we confirm a fit.",
   "unqualifiedAction": "review",
   "seo": {
-    "title": "ADU Estimate | Legacy Builders LA",
-    "description": "Design your backyard ADU and get a ballpark price from Legacy Builders LA, a licensed Los Angeles ADU builder."
+    "title": "Free ADU Consultation | Legacy Builders LA",
+    "description": "Answer four quick questions and book a free ADU consultation with Legacy Builders LA, a licensed Los Angeles ADU builder."
   },
   "trackingPixels": {
     "consentMode": "opt_out"
@@ -168,5 +154,13 @@
   "thankYouPage": {
     "headline": "You’re all set.",
     "message": "Your ADU details are saved. The Legacy Builders team will call you shortly to talk through your ADU and set up your free consultation."
+  },
+  "calendarHeadline": "Your ADU looks like a fit. Book your free consultation with Legacy Builders.",
+  "contactCard": {
+    "phone": "(323) 600-4813",
+    "website": "https://legacy-builders-la.com"
+  },
+  "trust": {
+    "license": "CSLB #1126676 · Licensed, bonded & insured"
   }
 }

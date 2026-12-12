@@ -217,7 +217,7 @@ export function FunnelExperience({ slug, initialConfig, demo, previewMode, jumpT
   return <main className="hqn-funnel" style={{ '--funnel-primary': primaryColor, '--funnel-secondary': secondaryColor } as CSSProperties}>
     <div className="funnel-shell">
       <header className="funnel-header">
-        <div className="funnel-brand">{config.clientLogo && <Image src={config.clientLogo} alt="" width={44} height={44} unoptimized className={wideLogo ? 'funnel-logo-wide' : undefined} onLoad={e => setWideLogo(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.3)} />}<span>{config.clientName}<small>YOUR NEXT HOME PROJECT</small></span></div>
+        <div className="funnel-brand">{config.clientLogo && <Image src={config.clientLogo} alt="" width={44} height={44} unoptimized className={config.logoIncludesName ? 'funnel-logo-wordmark' : wideLogo ? 'funnel-logo-wide' : undefined} onLoad={e => setWideLogo(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.3)} />}{config.logoIncludesName && config.clientLogo ? <span className="sr-only">{config.clientName}</span> : <span>{config.clientName}<small>YOUR NEXT HOME PROJECT</small></span>}</div>
         <span className="funnel-secure"><LockKeyhole size={14} /> Private & secure</span>
       </header>
       {demo && !previewMode && <div className="funnel-demo">Interactive demo · No contractor is contacted and no appointment is booked.</div>}
