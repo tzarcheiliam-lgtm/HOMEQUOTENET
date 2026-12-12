@@ -190,6 +190,8 @@ describe('loading (fetch mocked)', () => {
     expect(r.placeIdSource).toBe('lookup');
     expect(r.reviews).toHaveLength(3);
     expect(calls).toHaveLength(2);
+    // Service-area businesses (no public address) are included in the search.
+    expect(JSON.parse(String(calls[0].init.body)).includePureServiceAreaBusinesses).toBe(true);
     expect(calls[1].url).toBe(`https://places.googleapis.com/v1/places/${PLACE}?languageCode=en`);
     expect((calls[1].init.headers as Record<string, string>)['X-Goog-FieldMask']).toBe('id,displayName,googleMapsUri,reviews');
     for (const c of calls) {
