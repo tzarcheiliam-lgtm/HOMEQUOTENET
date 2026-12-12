@@ -60,7 +60,6 @@ export function FunnelReviews({ data }: { data: FunnelReviewsData }) {
                   ) : (
                     <span className="font-medium text-[#0a0a0a]">{r.author}</span>
                   )}
-                  {r.relativeTime ? <> · {r.relativeTime}</> : null}
                 </span>
                 {r.url ? (
                   <a

@@ -235,7 +235,7 @@ describe('loading (fetch mocked)', () => {
 describe('rendering', () => {
   const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-  it('shows the cards under the button: stars, Google label, short name, time, "Read on Google"; never an average or a count', async () => {
+  it('shows the cards under the button: stars, Google label, short name, "Read on Google"; never a date, an average or a count', async () => {
     mockGoogle();
     const data = (await funnelReviewsFor(contractor))!;
     const html = renderToStaticMarkup(<FunnelLanding spec={SPEC} contractor={contractor} designHref="/estimator/pool-masters/design" reviews={data} />);
@@ -245,7 +245,9 @@ describe('rendering', () => {
     expect(html.match(/Google review/g)).toHaveLength(3);
     expect(html.match(/Read on Google/g)).toHaveLength(3);
     expect(t).toContain('Daniel O.');
-    expect(t).toContain('4 weeks ago');
+    // No review date on the page (owner's call, 2026-12-12).
+    expect(t).not.toContain('4 weeks ago');
+    expect(t).not.toMatch(/\bago\b/);
     expect(t).not.toContain('Old Timer');
     expect(t).not.toContain('Four stars');
     expect(t).not.toContain('One star');
