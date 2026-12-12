@@ -8,14 +8,9 @@ import { locationOgCard, resolveCity } from '@/components/marketing/location-pag
   trade page, with the city in the headline.
 */
 export const runtime = 'nodejs';
+export const alt = 'HomeQuote Network';
 export const size = ogSize;
 export const contentType = 'image/png';
-
-export async function generateImageMetadata({ params }: { params: Promise<{ city: string }> }) {
-  const city = resolveCity((await params).city);
-  if (!city) notFound();
-  return [{ id: 'card', alt: locationOgCard('roofing', city).alt, size: ogSize, contentType }];
-}
 
 export default async function OpengraphImage({ params }: { params: Promise<{ city: string }> }) {
   const city = resolveCity((await params).city);

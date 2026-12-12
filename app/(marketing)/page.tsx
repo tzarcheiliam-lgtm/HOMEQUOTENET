@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { site } from '@/content/site';
 import { industries } from '@/content/industries';
+import { locationPages, cities } from '@/content/locations';
+import { guides } from '@/content/guides';
 import { Container, Cta } from '@/components/marketing/primitives';
 import { FaqJsonLd } from '@/components/marketing/faq';
 import { baseOpenGraph } from '@/lib/site-metadata';
@@ -235,6 +237,55 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
+        </Container>
+      </section>
+
+      {/* Where we work + guides: links to every city page and guide */}
+      <section id="markets" className="scroll-mt-20 border-t border-[var(--hq-line)] py-24 sm:py-32">
+        <Container className="grid gap-14 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-7">
+            <h2 className="text-balance text-[clamp(2rem,4.4vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
+              Where we work.
+            </h2>
+            <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-[var(--hq-text-muted)]">
+              Southern California: Los Angeles, Orange, Ventura, Riverside, San Bernardino and San Diego counties,
+              assigned market by market so your campaigns target the areas you actually serve.
+            </p>
+            <div className="mt-10 grid gap-8 sm:grid-cols-3">
+              {Object.values(cities).map((c) => (
+                <div key={c.slug}>
+                  <h3 className="text-sm font-semibold">{c.label}</h3>
+                  <ul className="mt-3 space-y-2">
+                    {locationPages
+                      .filter((l) => l.citySlug === c.slug)
+                      .map((l) => (
+                        <li key={l.path}>
+                          <Link href={l.path} className="text-[15px] text-[var(--hq-text-muted)] underline-offset-4 hover:text-[var(--hq-text)] hover:underline">
+                            {l.tradeLabel}
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="lg:col-span-5">
+            <h2 className="text-2xl font-semibold tracking-tight">Guides for contractors</h2>
+            <ul className="mt-6 divide-y divide-[var(--hq-line)] border-y border-[var(--hq-line)]">
+              {guides.map((g) => (
+                <li key={g.slug}>
+                  <Link href={`/guides/${g.slug}`} className="group flex items-center justify-between gap-4 py-4 text-[15px]">
+                    <span className="text-[var(--hq-text-muted)] group-hover:text-[var(--hq-text)]">{g.title}</span>
+                    <ArrowRight className="size-4 shrink-0 text-[var(--hq-text-dim)]" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link href="/guides" className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold">
+              All guides <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
         </Container>
       </section>
 
