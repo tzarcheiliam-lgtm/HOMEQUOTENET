@@ -17,28 +17,31 @@ import {
   Rule,
 } from '@/components/marketing/primitives';
 import { baseOpenGraph } from '@/lib/site-metadata';
+import { JsonLd, breadcrumbList, webPage } from '@/components/marketing/json-ld';
 
 export const metadata: Metadata = {
-  title: 'Booked Appointment Standards',
+  title: 'Qualified Appointment Standards',
   description:
-    'What counts as a qualified booked appointment at HomeQuote Network, what we do not promise, how disputes are handled, and which terms are confirmed in writing before launch.',
+    'What counts as a qualified booked appointment at HomeQuote Network, what we do not promise, and which terms are agreed in writing before launch.',
   alternates: { canonical: '/lead-standards' },
   openGraph: {
     ...baseOpenGraph,
-    title: `Booked Appointment Standards · ${site.name}`,
+    title: `Qualified Appointment Standards · ${site.name}`,
     description:
-      'What counts as a qualified booked appointment, what we do not promise, and how disputes are handled.',
+      'What counts as a qualified booked appointment, what we do not promise, and what is agreed in writing.',
     url: `${site.url}/lead-standards`,
   },
   twitter: {
     card: 'summary_large_image',
-    title: `Booked Appointment Standards · ${site.name}`,
+    title: `Qualified Appointment Standards · ${site.name}`,
   },
 };
 
 export default function LeadStandardsPage() {
   return (
     <>
+      <JsonLd data={webPage({ path: '/lead-standards', name: 'Qualified Appointment Standards', description: 'What counts as a qualified booked appointment at HomeQuote Network, what we do not promise, and which terms are agreed in writing before launch.' })} />
+      <JsonLd data={breadcrumbList([{ name: 'Appointment standards', path: '/lead-standards' }])} />
       <section className="relative isolate overflow-hidden hq-grid border-b border-[var(--hq-line)]">
         <div className="hq-glow" aria-hidden="true" />
         <Container className="relative">

@@ -7,9 +7,11 @@ import { Container, Cta } from '@/components/marketing/primitives';
 import { FaqJsonLd } from '@/components/marketing/faq';
 import { baseOpenGraph } from '@/lib/site-metadata';
 
-const title = 'HomeQuote Network | Marketing for Home-Service Contractors';
+// Keyword-first for "contractor marketing" / "lead generation for contractors";
+// ≤ 60 characters so Google shows it whole, description ≤ 155.
+const title = 'Contractor Marketing & Lead Generation | HomeQuote Network';
 const description =
-  'We run the marketing for pool, remodeling, roofing, fencing, HVAC and ADU contractors: ads, landing pages, follow-up and reporting, for a flat monthly management fee. No pay-per-lead.';
+  'Ads, landing pages, lead follow-up and booked estimates for pool, roofing, ADU and remodeling contractors in Southern California. Flat monthly fee.';
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
 /** What the monthly management fee covers. */
 const services = [
   { title: 'Strategy and setup', body: 'Targeting, offer and launch plan built around your trade, your area and the jobs you want.' },
-  { title: 'Meta and Google ads', body: 'Campaigns created, managed, tested and optimized for you.' },
+  { title: 'Paid social and search ads', body: 'Campaigns created, managed, tested and optimized for you.' },
   { title: 'Creative and ad copy', body: 'Angles and copy written to get homeowners to raise their hand.' },
   { title: 'Landing page and lead capture', body: 'A dedicated page and form with qualification questions, so the inquiries you get are worth calling.' },
   { title: 'Speed-to-lead follow-up', body: 'New inquiries are contacted fast so they do not go cold.' },
@@ -41,7 +43,7 @@ const steps = [
 const notThis = [
   { title: 'Not pay-per-lead', body: 'You pay a flat monthly management fee for the marketing work, not a price for each lead.' },
   { title: 'Not shared leads', body: 'We do not sell or resell leads. We run marketing for your company.' },
-  { title: 'No ad spend markup', body: 'You pay ad spend directly to Meta or Google. We do not mark it up unless we agree otherwise in writing.' },
+  { title: 'No ad spend markup', body: 'You pay ad spend directly to the ad platforms. We do not mark it up unless we agree otherwise in writing.' },
   { title: 'No guarantees we cannot keep', body: 'We do not promise jobs, revenue, lead volume or cost per lead. We build, run and optimize the system. You run the estimates and close.' },
 ];
 
@@ -62,7 +64,7 @@ const fit = {
 
 const faq = [
   { question: 'Do you sell leads?', answer: 'No. We are a marketing company. We run ads, landing pages and follow-up for your business. We do not sell or resell leads, and we do not charge per lead.' },
-  { question: 'How does pricing work?', answer: 'A flat monthly management fee for the marketing work, plus ad spend that you pay directly to Meta or Google. We confirm the details on a call before anything starts.' },
+  { question: 'How does pricing work?', answer: 'A flat monthly management fee for the marketing work, plus ad spend that you pay directly to the ad platforms. We confirm the details on a call before anything starts.' },
   { question: 'How long until my campaigns launch?', answer: 'We target launch within 7 to 10 business days after we receive your onboarding materials and platform access. Delays in getting us those materials delay the launch.' },
   { question: 'Is there a long contract?', answer: 'The initial term is 30 days, then it continues month to month until either side ends it in writing.' },
   { question: 'Do you guarantee results?', answer: 'No. Results depend on your market, pricing, availability and your own sales process. We do not guarantee closed jobs, revenue, lead volume or cost per lead.' },
@@ -78,11 +80,44 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             '@context': 'https://schema.org',
-            '@type': 'Organization',
-            name: site.name,
-            url: site.url,
-            logo: `${site.url}/brand/homequote-logo-primary-horizontal-transparent.png`,
-            description,
+            '@graph': [
+              {
+                '@type': ['Organization', 'ProfessionalService'],
+                '@id': `${site.url}/#organization`,
+                name: site.name,
+                url: site.url,
+                logo: `${site.url}/brand/homequote-logo-primary-horizontal-transparent.png`,
+                image: `${site.url}/brand/homequote-logo-primary-horizontal-transparent.png`,
+                description,
+                email: site.contact.email,
+                telephone: site.contact.phoneHref,
+                founder: { '@type': 'Person', name: site.founder },
+                areaServed: ['Los Angeles County', 'Orange County', 'Ventura County', 'Riverside County', 'San Bernardino County', 'San Diego County'].map(
+                  (name) => ({ '@type': 'AdministrativeArea', name: `${name}, CA` })
+                ),
+                knowsAbout: ['Contractor marketing', 'Lead generation for contractors', 'Appointment setting', ...industries.map((i) => `${i.navLabel} marketing`)],
+                contactPoint: {
+                  '@type': 'ContactPoint',
+                  contactType: 'sales',
+                  telephone: site.contact.phoneHref,
+                  email: site.contact.email,
+                  areaServed: 'US-CA',
+                  availableLanguage: 'English',
+                },
+                makesOffer: industries.map((i) => ({
+                  '@type': 'Offer',
+                  itemOffered: { '@type': 'Service', name: i.seo.title, url: `${site.url}/${i.slug}` },
+                })),
+              },
+              {
+                '@type': 'WebSite',
+                '@id': `${site.url}/#website`,
+                url: site.url,
+                name: site.name,
+                publisher: { '@id': `${site.url}/#organization` },
+                inLanguage: 'en-US',
+              },
+            ],
           }),
         }}
       />
@@ -113,7 +148,7 @@ export default function HomePage() {
             <div className="hq-card p-7">
               <p className="text-sm font-semibold">Included in the monthly fee</p>
               <ul className="mt-5 divide-y divide-[var(--hq-line)]">
-                {['Meta and Google ad management', 'Landing page and lead capture', 'Speed-to-lead follow-up', 'Tracking and weekly reporting', 'Weekly optimization and monthly review'].map((x) => (
+                {['Paid social and search ad management', 'Landing page and lead capture', 'Speed-to-lead follow-up', 'Tracking and weekly reporting', 'Weekly optimization and monthly review'].map((x) => (
                   <li key={x} className="py-3 text-[15px] text-[var(--hq-text-muted)]">{x}</li>
                 ))}
               </ul>
@@ -171,6 +206,32 @@ export default function HomePage() {
               <li key={n.title} className="border-t border-[var(--hq-line-strong)] pt-5">
                 <h3 className="text-xl font-semibold tracking-tight">{n.title}</h3>
                 <p className="mt-2 max-w-md text-[15px] leading-7 text-[var(--hq-text-muted)]">{n.body}</p>
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </section>
+
+      {/* Trades: one card per industry page, so every trade page is linked from the homepage */}
+      <section id="trades" className="scroll-mt-20 py-24 sm:py-32">
+        <Container>
+          <h2 className="max-w-3xl text-balance text-[clamp(2rem,4.4vw,3.5rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
+            Marketing built for your trade.
+          </h2>
+          <p className="mt-6 max-w-2xl text-pretty text-lg leading-8 text-[var(--hq-text-muted)]">
+            Every trade gets campaigns, landing pages and qualifying questions written for the jobs it sells, the
+            homeowners it serves and the service area it covers.
+          </p>
+          <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {industries.map((i) => (
+              <li key={i.slug}>
+                <Link href={`/${i.slug}`} className="hq-card group flex h-full flex-col p-6 transition-colors hover:border-[var(--hq-text-dim)]">
+                  <span className="text-lg font-semibold">{i.navLabel} marketing</span>
+                  <span className="mt-2 text-[15px] leading-6 text-[var(--hq-text-muted)]">{i.cardDescription}</span>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold">
+                    See how it works <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
