@@ -310,6 +310,8 @@ export type ContractorEstimatorConfig = {
   pricesConfirmed: boolean;
   minimumJob?: number;
   options?: Record<string, OptionOverride>;
+  /** Rename questions (label and summary label) for this contractor only, keyed by question id (e.g. an ADU "finishUp_<tier>" -> "Legacy finish"). Unknown ids are ignored. */
+  questionLabels?: Record<string, string>;
   /** Contractor-added options, appended to the question's options. */
   customOptions?: Record<string, EstimatorOption[]>;
   /** Replaces the template's packages when set. */

@@ -24,8 +24,10 @@ const range = (amount: number): Partial<Price> => ({ unit: 'flat', low: amount, 
 function priceOverrides(): Record<string, OptionOverride> {
   const out: Record<string, OptionOverride> = {};
   for (const m of ADU_MODELS) out[`model.${m}`] = { price: range(LEGACY_BUILDERS_PRICES.base[m]) };
+  // Owner (2026-12-17): his top finish is called "Legacy", not "Luxe" (option id stays 'luxe').
+  out['finish.luxe'] = { label: 'Legacy' };
   for (const [upgrade, amount] of Object.entries(LEGACY_BUILDERS_PRICES.upgrade) as [AduUpgrade, number][]) {
-    for (const tier of new Set(Object.values(MODEL_TIER))) out[`${upgradeQuestionId(upgrade, tier)}.yes`] = { price: range(amount) };
+    for (const tier of new Set(Object.values(MODEL_TIER))) out[`${upgradeQuestionId(upgrade, tier)}.yes`] = { price: range(amount), ...(upgrade === 'finish' ? { label: 'Legacy finish' } : {}) };
   }
   return out;
 }
@@ -62,5 +64,6 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   adMeasurement: 'opt_out',
   pricesConfirmed: true,
   options: priceOverrides(),
+  questionLabels: Object.fromEntries([...new Set(Object.values(MODEL_TIER))].map((tier) => [upgradeQuestionId('finish', tier), 'Legacy finish'])),
   facts: ['Licensed, bonded & insured', 'Design, permits & build under one license', 'Free consultation'],
 };

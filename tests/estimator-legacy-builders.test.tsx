@@ -118,6 +118,11 @@ describe('the Legacy Builders estimator', () => {
     expect(at({ model: '2bed', ...std, kitchen: 'upgraded' })!.low).toBe(292_000);
     expect(at({ model: '2bed', ...std, bath: 'upgraded' })!.low).toBe(279_000);
     expect(at({ model: '2bed', ...std, storage: 'more' })!.low).toBe(278_000);
+    // Owner 2026-12-17: his top finish is "Legacy" (option id stays 'luxe'); HomeQuote's own ADU page keeps "Luxe".
+    expect(SPEC.steps.find((st) => st.id === 'finish')!.options.find((o) => o.id === 'luxe')!.title).toBe('Legacy');
+    expect(template.questions.find((q) => q.id === 'finish')!.options.find((o) => o.id === 'luxe')!.label).toBe('Legacy');
+    expect(template.questions.filter((q) => q.id.startsWith('finishUp_')).every((q) => q.label === 'Legacy finish')).toBe(true);
+    expect(getEstimator('adu')!.template.questions.find((q) => q.id === 'finish')!.options.find((o) => o.id === 'luxe')!.label).toBe('Luxe');
     // HomeQuote's own ADU page keeps its own prices.
     const adu = getEstimator('adu')!.template;
     expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(160_000);

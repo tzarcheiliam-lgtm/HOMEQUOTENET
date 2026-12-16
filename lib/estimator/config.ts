@@ -108,6 +108,7 @@ function pruneAnswers(answers: Answers, questions: EstimatorQuestion[], removed:
  *    - label / note / image replace, and price merges over the existing price
  *      (a price with no unit/low/high to build on is ignored).
  *    Overrides for unknown questions are ignored.
+ * 2b. config.questionLabels rename questions (unknown ids ignored).
  * 3. config.customOptions are appended to their question.
  * 4. config.packages, when set, replace the template's packages and the package
  *    question's options are rebuilt to match (plus the custom option).
@@ -148,6 +149,13 @@ export function applyContractorConfig(
       }
     }
     if (option) patchOption(option, override);
+  }
+
+  for (const [questionId, label] of Object.entries(config.questionLabels ?? {})) {
+    const q = next.questions.find((x) => x.id === questionId);
+    if (!q) continue;
+    q.label = label;
+    if (q.summaryLabel !== undefined) q.summaryLabel = label;
   }
 
   for (const [questionId, extra] of Object.entries(config.customOptions ?? {})) {

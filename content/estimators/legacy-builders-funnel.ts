@@ -156,7 +156,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
       label: 'Choose your finish.',
       options: [
         { id: 'standard', title: 'Standard', subtitle: 'Shingle roof, white windows', answers: { finish: ['standard'] } },
-        { id: 'luxe', title: 'Luxe', subtitle: 'Metal roof, black windows, smooth stucco', answers: { finish: ['luxe'], ...upgradeAnswers('finish') } },
+        { id: 'luxe', title: 'Legacy', subtitle: 'Metal roof, black windows, smooth stucco', answers: { finish: ['luxe'], ...upgradeAnswers('finish') } },
       ],
       photo: { kind: 'variants', by: [{ stepId: 'model' }], photos: FINISH_VARIANTS },
     },
