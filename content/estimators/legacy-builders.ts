@@ -11,8 +11,11 @@ import { LEGACY_BUILDERS_FUNNEL } from './legacy-builders-funnel';
  * above it (a ballpark is never one number); the range is only revealed after the contact step.
  */
 export const LEGACY_BUILDERS_PRICES = {
-  base: { studio: 170_000, '1bed': 203_000, '2bed': 293_000, '3bed': 385_000 } satisfies Record<AduModel, number>,
-  upgrade: { finish: 25_000, kitchen: 19_000, bath: 5_000, storage: 3_500 } satisfies Record<AduUpgrade, number>,
+  // 2026-12-17, owner: every figure 6% lower (was studio 170k / 1 bed 203k / 2 bed 293k / 3 bed 385k;
+  // upgrades 25k / 19k / 5k / 3.5k), bases rounded to the nearest $1,000 (the template
+  // rounds totals down to $1,000, so an odd base would show $1k lower), upgrades to $100.
+  base: { studio: 160_000, '1bed': 191_000, '2bed': 275_000, '3bed': 362_000 } satisfies Record<AduModel, number>,
+  upgrade: { finish: 23_500, kitchen: 17_900, bath: 4_700, storage: 3_300 } satisfies Record<AduUpgrade, number>,
 };
 
 const range = (amount: number): Partial<Price> => ({ unit: 'flat', low: amount, high: Math.round((amount * 1.12) / 100) * 100 });
