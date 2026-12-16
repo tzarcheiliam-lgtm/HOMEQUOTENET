@@ -206,6 +206,16 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     priceNote: 'Starting price, not a quote. Legacy Builders sets your firm price after a free consultation and a look at your lot.',
     // Owner's call (2026-12-12): "Starting from $175,000" (Marty's own figure), not a range.
     priceDisplay: 'startingFrom',
+    // Owner's call (2026-12-17): "or about $X/mo" on a 12.5-year (150-month) loan next to the starting price.
+    // 8.99% APR is a placeholder until Legacy's lender confirms real terms.
+    financingLive: true,
+    exampleFinancing: {
+      apr: 8.99,
+      months: 150,
+      label: 'or about {monthly}/mo*',
+      disclosure:
+        '*Example only, not an offer of credit: the full starting price financed with $0 down at {apr} APR for {months} months (12.5 years), about {perThousand}/mo per $1,000 financed. Your rate, payment and approval depend on your credit and the lender’s terms.',
+    },
     bookingTitle: 'A quick {minutes}-minute call. {host} will call you at the time you pick.',
     noRangeText: 'Priced at your free consultation',
     followUpText: 'The Legacy Builders team will call you shortly to talk through your ADU and set up your free consultation.',

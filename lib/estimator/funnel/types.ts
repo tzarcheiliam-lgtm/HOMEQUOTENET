@@ -298,6 +298,12 @@ export type FunnelBookingStep = {
    * the lender's real terms before ever showing it without the flag.
    */
   exampleFinancing?: ExampleFinancing;
+  /**
+   * Show exampleFinancing to every visitor (no ?demo flag, no "Demo" badge), with its
+   * fine print behind "See details". Only for a contractor whose owner approved the
+   * terms shown; the monthly figure is an example, never an offer of credit.
+   */
+  financingLive?: boolean;
   /** Heading of the booking card above the scheduler. */
   bookingTitle: string;
   /** e.g. "Prefer to talk now? Call". The contractor's phone follows. */

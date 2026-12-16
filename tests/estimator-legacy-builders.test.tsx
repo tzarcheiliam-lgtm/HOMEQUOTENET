@@ -136,6 +136,10 @@ describe('the Legacy Builders estimator', () => {
     );
     const t = text(html);
     expect(t).toContain('Starting from $362,000');
+    // Owner's call 2026-12-17: the monthly payment on a 12.5-year loan shows to everyone, with its fine print.
+    expect(t).toMatch(/or about \$4,027\/mo ?\*/);
+    expect(t).toContain('150 months (12.5 years)');
+    expect(t).not.toContain('Demo');
     expect(t).toContain('Starting price, not a quote.');
     expect(t).not.toContain('$432,000');
     expect(t).not.toMatch(/ballpark/i);
