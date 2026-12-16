@@ -117,6 +117,9 @@ visual ADU builder (live SVG preview, `ADU_LAYERS`) followed by a screening quiz
 `lib/adu-quiz/config.ts`, leads in `adu_quiz_leads` (migration 0054, applied by the owner),
 forwarded to a webhook with retries from `/api/workflows/tick`. See `docs/adu-quiz.md` for the placeholder checklist.
 
+### Legacy Builders ad landing page (2026-12-17, branch `legacy-landing`, not deployed)
+`/lp/legacy-builders` (`app/lp/legacy-builders/`: `page.tsx`, `lp.css`, `forward-params.tsx`; media in `public/lp/legacy-builders/`, kept out of function bundles in `next.config.ts`; `lib/supabase/middleware.ts` returns early for `/lp/`). Static, `noindex`. Marty's VSL (Marty is the son and narrator, Rudy his dad and co-founder; `vsl.mp4`, 85 s, 720x1280) near the top, real Legacy job photos (Valleybrink before/during/after, Burwood build stages, Lincoln finished ADU), a 4-step process and an ADU picker. No form of its own: every CTA links into the existing Legacy funnel (`/estimator/legacy-builders/design?step=1`, or `?step=2&model=<id>` from the picker), so leads, consent and the Meta CAPI Lead event go through the existing estimator lead route. `ForwardParams` copies the page's query string (UTMs, fbclid) onto those links. No licence number or "licensed" wording on the page (CSLB #1126676 showed suspended in Dec 2026).
+
 ### Instant pool estimator (embed)
 `/embed/estimator/[slug]` (bare iframe version of `/estimator/[slug]`, route group `app/(estimator-embed)/`, `noindex`),
 `POST /api/estimator/[slug]/lead`. Slugs: `pool-masters` (pool), `bathroom-remodel` (HomeQuote Network's own

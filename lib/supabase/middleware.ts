@@ -52,6 +52,8 @@ export async function updateSession(request: NextRequest) {
   if (publicPath.startsWith('/estimate/') || publicPath.startsWith('/api/funnels/') || publicPath.startsWith('/api/stripe/')) return supabaseResponse;
   // Instant estimator pages, the iframe embed and its lead route are anonymous and need no Auth refresh.
   if (publicPath.startsWith('/estimator/') || publicPath.startsWith('/embed/estimator/') || publicPath.startsWith('/api/estimator/')) return supabaseResponse;
+  // Ad landing pages (/lp/...) and their media are anonymous; their forms post to /api/estimator/.
+  if (publicPath.startsWith('/lp/')) return supabaseResponse;
   // Public e-signing: signers have no HQN session; the token (never a cookie) is the credential.
   // Calendar subscribe feeds are fetched by Apple/Google Calendar with no session; the unguessable token is the credential.
   if (publicPath.startsWith('/api/calendar/feed/')) return supabaseResponse;
