@@ -123,10 +123,10 @@ export default function LegacyBuildersLanding() {
           <p className="lbp-eyebrow">Built the right way</p>
           <h2>Every stage, done by one team.</h2>
           <div className="lbp-strip">
+            <Img name="vb-before-pool" alt="A backyard before the build" />
             <Img name="bw-footings" alt="Footings for a backyard ADU" />
-            <Img name="bw-floor" alt="Floor framing" />
             <Img name="bw-framing" alt="Wall framing going up" />
-            <Img name="bw-walls" alt="Walls, windows and siding on" />
+            <Img name="lincoln-exterior" alt="A finished Legacy Builders ADU, ready to move in" />
           </div>
           <ol className="lbp-steps">
             {STEPS.map((s) => (
