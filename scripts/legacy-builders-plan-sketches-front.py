@@ -12,6 +12,10 @@ the windows on the right, with no deck (the renders have a lawn and a path, not 
 of each layout keeps the rules of scripts/legacy-builders-plan-sketches.py (sofa facing the TV,
 beds against a wall with a nightstand each side, one bath reached without crossing a bedroom).
 
+Redrawn again the same day so the sliding door reads clearly from above: a wider slider with light
+falling through it and a concrete patio outside with a lounge chair each side (as in the exteriors),
+and the 3 bed as an L whose right wing projects forward like its front-facing gable.
+
 HomeQuote's own /estimator/adu keeps the original sketches and renders.
 
 Rendered with kie.ai nano-banana-pro (2K, 3:2) from each sketch, with the shared PLAN_RENDER prompt in
@@ -34,18 +38,41 @@ Plan, TILE, WOODF = plans.Plan, plans.TILE, plans.WOODF
 
 
 def slider(p, x0, x1, y):
-    """A wide sliding glass door in the front wall, drawn as two overlapping glass panels so it reads clearly."""
+    """A wide floor-to-ceiling sliding glass door in the front wall: two big clear-glass panels in black
+    frames, drawn thick and light blue so the render keeps it as glass, with a concrete patio outside and
+    a lounge chair each side (as in the exterior renders)."""
     p.opening(x0, y, x1, y, plans.EXT, plans.WOOD)
     mid = (x0 + x1) / 2
-    p.rect(x0, y - 0.22, mid + 0.25, y - 0.02, plans.WIN, plans.DARK, 3)
-    p.rect(mid - 0.25, y + 0.02, x1, y + 0.22, plans.WIN, plans.DARK, 3)
-    p.rect(x0 - 0.1, y - 0.3, x0 + 0.1, y + 0.3, plans.DARK)
-    p.rect(x1 - 0.1, y - 0.3, x1 + 0.1, y + 0.3, plans.DARK)
+    for a, b, dy in ((x0, mid + 0.3, -0.34), (mid - 0.3, x1, 0.02)):
+        p.rect(a, y + dy, b, y + dy + 0.32, plans.WIN, plans.DARK, 4)
+        p.rect((a + b) / 2 - 0.05, y + dy, (a + b) / 2 + 0.05, y + dy + 0.32, plans.DARK)
+    p.rect(x0 - 0.15, y - 0.4, x0 + 0.15, y + 0.4, plans.DARK)
+    p.rect(x1 - 0.15, y - 0.4, x1 + 0.15, y + 0.4, plans.DARK)
+    # Light streaming in across the floor, so the opening reads as glass from above.
+    p.rect(x0 + 0.3, y - 2.2, x1 - 0.3, y - 0.45, (236, 214, 178))
+    # Patio outside the slider with a lounge chair each side.
+    p.rect(x0 - 1.6, y + plans.EXT / 2, x1 + 1.6, y + 3.2, (214, 212, 206), (170, 168, 160), 2)
+    for cx in (x0 - 0.6, x1 + 0.6):
+        p.rect(cx - 1.0, y + 1.0, cx + 1.0, y + 2.9, (205, 185, 150), (140, 110, 80), 3)
+        p.rect(cx - 1.0, y + 2.5, cx + 1.0, y + 2.9, (150, 115, 80))
 
 
-def landing(p, x0, x1):
+def shell_l(p, main_w, front, wing_x):
+    """An L outline: the main block is `front` ft deep; the right wing from `wing_x` projects forward
+    to p.h (the front-facing gable on the 3 bed exterior)."""
+    E = plans.EXT
+    p.wall(0, 0, p.w, 0, E)
+    p.wall(0, 0, 0, front, E)
+    p.wall(0, front, wing_x, front, E)
+    p.wall(wing_x, front, wing_x, p.h, E)
+    p.wall(wing_x, p.h, p.w, p.h, E)
+    p.wall(p.w, 0, p.w, p.h, E)
+
+
+def landing(p, x0, x1, y=None):
     """A small concrete landing outside the front entry door (the renders' path ends at the door)."""
-    p.rect(x0, p.h + plans.EXT / 2, x1, p.h + 1.6, (214, 212, 206), (170, 168, 160), 2)
+    y = p.h if y is None else y
+    p.rect(x0, y + plans.EXT / 2, x1, y + 1.6, (214, 212, 206), (170, 168, 160), 2)
 
 
 def studio():
@@ -73,7 +100,7 @@ def studio():
     p.window(19.2, 0, 22.8, 0)
     p.window(0, 1, 0, 3)
     # Front: slider (left), entry door (right of centre), nothing to its right.
-    slider(p, 2.5, 8.5, 14)
+    slider(p, 2.4, 9.4, 14)
     p.door(16.4, 14, 13.6, 14, 'up', t=plans.EXT)
     landing(p, 13.2, 16.8)
     p.plant(1.2, 1.3)
@@ -113,7 +140,7 @@ def one_bed():
     p.window(26.5, 0, 28.8, 0)
     p.window(0, 1, 0, 3.5)
     # Front: slider (left), entry door (middle), bedroom window (right).
-    slider(p, 2.5, 8.5, 16)
+    slider(p, 2.4, 9.6, 16)
     p.door(16.6, 16, 13.8, 16, 'up', t=plans.EXT)
     landing(p, 13.4, 17)
     p.window(25.5, 16, 29.5, 16)
@@ -164,7 +191,7 @@ def two_bed():
     p.window(23.6, 0, 26, 0)
     p.window(0, 1, 0, 4)
     # Front: slider (left), entry door (middle), laundry and bedroom windows (right).
-    slider(p, 2.5, 8.5, 19)
+    slider(p, 2.6, 10.2, 19)
     p.door(18.2, 19, 15.4, 19, 'up', t=plans.EXT)
     landing(p, 15, 18.6)
     p.window(24, 19, 26.2, 19)
@@ -175,71 +202,72 @@ def two_bed():
 
 
 def three_bed():
-    """46 x 23 ft: primary suite on the left, great room in the middle (slider and entry door on
-    its front wall), two bedrooms on the right with the laundry and bedroom windows on the front."""
-    p = Plan(46, 23)
-    p.floor(0, 0, 46, 23)
-    p.floor(0, 14, 7.5, 23, TILE)
-    p.floor(30, 0, 35, 8, TILE)
-    p.floor(30, 15, 35, 23, TILE)
-    p.shell()
-    p.wall(14, 0, 14, 23)
-    p.wall(0, 14, 14, 14)
-    p.wall(7.5, 14, 7.5, 23)
-    p.door(14, 9, 14, 11.6, 'left')
-    p.door(1.5, 14, 4, 14, 'down')
-    p.door(9.5, 14, 12, 14, 'down')
-    p.wall(30, 0, 30, 8)
-    p.wall(30, 15, 30, 23)
-    p.wall(30, 8, 35, 8)
-    p.wall(30, 15, 35, 15)
-    p.wall(35, 0, 35, 23)
-    p.wall(35, 11.5, 46, 11.5)
-    p.door(31, 8, 33.5, 8, 'up')
-    p.door(31, 15, 33.5, 15, 'down')
-    p.door(35, 8.8, 35, 11, 'right')
-    p.door(35, 14.4, 35, 12.1, 'right')
-    # Great room: kitchen on the back wall, island, dining, living at the front left (TV on the suite wall).
-    p.counter(15, 0.28, 29.8, 2.3, sink=20, cooktop=24, fridge=(27.6, 29.8))
-    p.island(17.5, 5.4, 26.5, 7.6, 4)
-    p.table(19.5, 10.6, 26.5, 13.2, [('top', 3), ('bottom', 3)])
-    p.rug(15.6, 15.4, 22.6, 21.8)
-    p.tv(14.18, 15.2, 15.6, 22, 'left')
-    p.coffee(17, 17.2, 18.8, 20)
-    p.sofa(19.8, 15, 22.6, 22.2, 'left')
-    p.bed(0.28, 4.5, 7, 9.5, 'left')
-    p.nightstand(0.5, 2.8)
-    p.nightstand(0.5, 9.7)
-    p.rect(11.6, 3, 13.82, 8, WOODF)
-    p.shower(0.28, 19.4, 4, 22.72)
-    p.vanity(5.6, 15.4, 7.32, 19)
-    p.toilet(5.8, 21.4, 'bottom')
-    p.wardrobe(7.68, 18.6, 13.82, 22.72)
-    p.wardrobe(12, 14.18, 13.82, 18.4)
-    p.tub(30.18, 0.28, 34.82, 2.7)
-    p.vanity(30.18, 4.4, 31.8, 7.4)
-    p.toilet(33.6, 6.2, 'right')
-    p.laundry(30.2, 20.4)
-    p.bed(39.2, 3, 45.72, 8, 'right')
-    p.nightstand(44.2, 1.3)
-    p.nightstand(44.2, 8.1)
-    p.wardrobe(35.18, 0.28, 37.2, 8.3)
-    p.bed(39.2, 15, 45.72, 20, 'right')
-    p.nightstand(44.2, 13.3)
-    p.nightstand(44.2, 20.1)
-    p.wardrobe(35.18, 15.2, 37.2, 22.72)
-    p.window(2.5, 0, 9, 0)
-    p.window(38.5, 0, 43, 0)
-    p.window(31, 0, 33.5, 0)
-    p.window(0, 15.5, 0, 18)
-    # Front: slider (left of the great room), entry door (middle), laundry and bedroom windows (right).
-    slider(p, 15.6, 21.6, 23)
-    p.door(27.4, 23, 24.6, 23, 'up', t=plans.EXT)
-    landing(p, 24.2, 27.8)
-    p.window(31.2, 23, 33.6, 23)
-    p.window(38.5, 23, 43, 23)
-    p.plant(28.8, 14.6)
-    p.plant(15.2, 3.2)
+    """48 x 26 ft L: matches the 3 bed exterior (side-gable block with the slider and entry door, and a
+    front-facing gable wing on the right with two windows). Great room on the left (slider at its front
+    left, entry door near the middle), hall bath and laundry behind the kitchen, and the wing on the right:
+    a hall, the primary suite at the back, two bedrooms at the front each with one of the two windows."""
+    FRONT, WX = 23, 30
+    p = Plan(48, 26)
+    p.floor(0, 0, WX, FRONT)
+    p.floor(WX, 0, 48, 26)
+    p.floor(22, 0, 30, 10, TILE)
+    p.floor(40, 0, 48, 10, TILE)
+    shell_l(p, 48, FRONT, WX)
+    # Hall bath (back) and laundry behind the kitchen.
+    p.wall(22, 0, 22, 10)
+    p.wall(22, 6, 30, 6)
+    p.wall(22, 10, 30, 10)
+    p.door(22, 3.4, 22, 5.8, 'left')  # hall bath, off the great room
+    p.door(23, 10, 25.5, 10, 'down')  # laundry
+    p.tub(22.18, 0.28, 27.4, 2.7)
+    p.vanity(27.8, 0.28, 29.82, 2.4)
+    p.toilet(28.6, 4.6, 'right')
+    p.laundry(23.4, 6.5)
+    p.wardrobe(28.3, 6.2, 29.82, 9.82)
+    # Wing: hall from the great room, primary suite at the back, two bedrooms at the front.
+    p.wall(WX, 0, WX, FRONT)
+    p.opening(WX, 10.4, WX, 13.6, plans.INT, plans.WOOD)
+    p.wall(WX, 10, 48, 10)
+    p.wall(WX, 14, 48, 14)
+    p.wall(40, 0, 40, 10)
+    p.wall(39, 14, 39, 26)
+    p.door(31, 10, 33.5, 10, 'up')  # primary
+    p.door(40, 7.6, 40, 5.2, 'right')  # ensuite, off the primary
+    p.door(38.7, 14, 36.2, 14, 'down')  # bedroom 2
+    p.door(39.6, 14, 42.1, 14, 'down')  # bedroom 3
+    p.bed(33.2, 2.4, 39.72, 7.4, 'right')
+    p.nightstand(38.2, 0.7)
+    p.nightstand(38.2, 7.5)
+    p.wardrobe(30.18, 0.28, 32.2, 7.2)
+    p.shower(44.6, 0.28, 47.72, 4.4)
+    p.toilet(42.8, 1.5, 'top')
+    p.vanity(43, 8.18, 47.72, 9.82)
+    p.bed(30.28, 18.4, 36.8, 23.4, 'left')
+    p.nightstand(30.5, 16.7)
+    p.nightstand(30.5, 23.6)
+    p.wardrobe(37.0, 19, 38.82, 25.72)
+    p.bed(41.2, 18.4, 47.72, 23.4, 'right')
+    p.nightstand(46.2, 16.7)
+    p.nightstand(46.2, 23.6)
+    p.wardrobe(39.18, 19, 40.9, 25.72)
+    # Great room: kitchen on the back wall, island, dining, living at the front left (TV on the left wall).
+    p.counter(2, 0.28, 21.8, 2.3, sink=9, cooktop=13, fridge=(19.6, 21.8))
+    p.island(7, 5.4, 16, 7.6, 4)
+    p.table(16.2, 12.6, 22.4, 15.2, [('top', 3), ('bottom', 3)])
+    p.rug(2.2, 11, 10, 20.4)
+    p.tv(0.28, 12, 1.7, 19.4, 'left')
+    p.coffee(3.6, 14.2, 5.4, 17.2)
+    p.sofa(6.6, 11.8, 9.4, 19.6, 'left')
+    p.window(33.5, 0, 37.5, 0)
+    p.window(0, 3, 0, 8)
+    # Front: slider (left), entry door (middle) with landing; the wing's two windows.
+    slider(p, 2.6, 10.6, FRONT)
+    p.door(23.4, FRONT, 20.6, FRONT, 'up', t=plans.EXT)
+    landing(p, 20.2, 23.8, FRONT)
+    p.window(31.6, 26, 35.6, 26)
+    p.window(42.4, 26, 46.4, 26)
+    p.plant(28.8, 21.6)
+    p.plant(1.2, 1.3)
     return p
 
 
