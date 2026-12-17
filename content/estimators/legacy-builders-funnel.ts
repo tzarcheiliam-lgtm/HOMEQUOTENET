@@ -80,8 +80,8 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   // Legacy Builders' brand is black and white (the LB wordmark): black for every action instead of the funnel blue.
   theme: { accent: '#111111', accentHover: '#2b2b2b', accentPress: '#000000', accentInk: '#111111', focus: 'rgb(17 17 17 / 0.3)' },
   landing: {
-    // No "licensed" wording while their CSLB license shows suspended (2026-12-17); housing-ad rules: no rental, family or tenant lines.
-    announcement: 'ADU design & building · Los Angeles County',
+    // CSLB #1143149, active (checked 2026-12-17). Housing-ad rules: no rental, family or tenant lines.
+    announcement: 'Licensed ADU builder · Los Angeles County',
     headline: 'Backyard homes, built to last',
     subline: 'Design your ADU in 60 seconds and see its starting price, with a free consultation.',
     cta: 'Design your ADU',
@@ -201,7 +201,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     subline: 'Where should we send it? Your starting price is on the next screen. No cost, no obligation.',
     cta: 'Get my estimate',
     homeowner: { label: 'Are you the homeowner?', yes: 'Yes', no: 'No' },
-    trustLine: 'Free consultation · No obligation',
+    trustLine: 'Free consultation · Licensed, bonded & insured · No obligation',
   },
   bookingStep: {
     headline: 'Book your free consultation',

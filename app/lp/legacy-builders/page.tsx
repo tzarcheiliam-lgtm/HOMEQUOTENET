@@ -76,7 +76,7 @@ export default function LegacyBuildersLanding() {
               <a data-fwd href={`${DESIGN}?step=1`} className="lbp-btn">See my ADU price</a>
               <a href="#story" className="lbp-link">Watch Marty’s story (1:24) ↓</a>
             </div>
-            <p className="lbp-micro">5 quick taps, then we’ll ask where to send it. No obligation.</p>
+            <p className="lbp-micro">5 quick taps, then we’ll ask where to send it. No obligation.<br />Licensed, bonded &amp; insured · CSLB #1143149</p>
           </div>
           <div id="story" className="lbp-video">
             <StoryVideo
@@ -204,7 +204,8 @@ export default function LegacyBuildersLanding() {
 
       <footer className="lbp-foot">
         <img src={`${ASSET}/logo_232.png`} alt="" className="lbp-logo" width={100} height={40} />
-        <p>Legacy Builders LA · Father-and-son ADU builders · Los Angeles</p>
+        <p>Legacy Builders LA Inc · Father-and-son ADU builders · Los Angeles</p>
+        <p>Licensed, bonded &amp; insured · CSLB #1143149 (B General Building)</p>
         <p>
           <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
         </p>

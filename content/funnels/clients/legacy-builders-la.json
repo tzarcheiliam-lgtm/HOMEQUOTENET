@@ -145,7 +145,10 @@
   "unqualifiedAction": "review",
   "seo": {
     "title": "Free ADU Consultation | Legacy Builders LA",
-    "description": "Answer four quick questions and book a free ADU consultation with Legacy Builders LA, Los Angeles ADU design and building."
+    "description": "Answer four quick questions and book a free ADU consultation with Legacy Builders LA, a licensed Los Angeles ADU builder."
+  },
+  "trust": {
+    "license": "CSLB #1143149 · Licensed, bonded & insured"
   },
   "trackingPixels": {
     "consentMode": "opt_out"

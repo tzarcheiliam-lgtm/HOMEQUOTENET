@@ -37,7 +37,8 @@ function priceOverrides(): Record<string, OptionOverride> {
  * embed): HomeQuote's ADU funnel (trade 'adu', the same template and steps, with Marty's own prices) under the builder's
  * own name, licence, phone, logo, reviews and Buildoly-style landing (./legacy-builders-funnel.ts).
  *
- * Facts are from legacy-builders-la.com (2026-12-07): "LICENSED, BONDED & INSURED · CSLB #1126676",
+ * Facts are from legacy-builders-la.com (2026-12-07): "LICENSED, BONDED & INSURED". License: CSLB #1143149
+ * (Legacy Builders LA Inc, B General Building, active; checked on cslb.ca.gov 2026-12-17). #1126676 was a wrong number.
  * "CALL (323) 600 - 4813", service area Los Angeles County, ADU & garage conversions.
  *
  * Leads file under the "legacy-builders" client funnel (content/funnels/clients/legacy-builders-la.json,
@@ -49,9 +50,7 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   slug: 'legacy-builders',
   trade: 'adu',
   contractorName: 'Legacy Builders LA',
-  // No license number or "licensed" wording while CSLB #1126676 shows suspended (2026-12-17, bond cancelled
-  // 09/20/2025): a suspended contractor may not advertise. Put 'CSLB #1126676' back once CSLB shows it active.
-  licenseLabel: 'ADU design & build',
+  licenseLabel: 'CSLB #1143149',
   phone: '(323) 600-4813',
   website: 'https://legacy-builders-la.com',
   logoUrl: '/estimator/legacy-builders/logo.png',
@@ -67,5 +66,5 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   pricesConfirmed: true,
   options: priceOverrides(),
   questionLabels: Object.fromEntries([...new Set(Object.values(MODEL_TIER))].map((tier) => [upgradeQuestionId('finish', tier), 'Legacy finish'])),
-  facts: ['Design, permits & build with one team', 'Free consultation'],
+  facts: ['Licensed, bonded & insured', 'Design, permits & build with one team', 'Free consultation'],
 };
