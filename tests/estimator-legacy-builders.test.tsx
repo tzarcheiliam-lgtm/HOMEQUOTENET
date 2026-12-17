@@ -163,11 +163,11 @@ describe('photos', () => {
   const DIR = '/estimator/legacy-builders/';
   const key = (src: string) => src.replace(/^.*\//, '').replace(/\.webp$/, '');
 
-  it('every shown step on every path has its own photo file (full and small); the plans are HomeQuote’s', () => {
+  it('every shown step on every path has its own photo file (full and small); the plans are Legacy’s own (front wall matches the exteriors)', () => {
     for (const sel of all) {
       for (const s of activeSteps(SPEC, sel)) {
         const p = funnelPhoto(SPEC, s.id, sel);
-        expect(p.src.startsWith(s.id === 'model' ? '/estimator/adu/funnel/plan-' : DIR), p.src).toBe(true);
+        expect(p.src.startsWith(s.id === 'model' ? `${DIR}plan-` : DIR), p.src).toBe(true);
         expect(file(p.src), p.src).toBe(true);
         expect(p.srcSm && file(p.srcSm), p.srcSm).toBe(true);
         expect(p.alt).toMatch(/AI-generated/);
@@ -231,7 +231,7 @@ describe('pages', () => {
       await FunnelDesignPage({ params: Promise.resolve({ slug: 'legacy-builders' }), searchParams: Promise.resolve({ step: '1', model: '2bed' }) }),
     );
     expect(text(design)).toContain('Step 1 of 5');
-    expect(design).toContain('/estimator/adu/funnel/plan-2bed');
+    expect(design).toContain('/estimator/legacy-builders/plan-2bed');
     const finish = renderToStaticMarkup(
       await FunnelDesignPage({ params: Promise.resolve({ slug: 'legacy-builders' }), searchParams: Promise.resolve({ step: '2', model: '2bed', finish: 'luxe' }) }),
     );

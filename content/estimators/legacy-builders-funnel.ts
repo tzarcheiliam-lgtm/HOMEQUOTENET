@@ -24,7 +24,6 @@ import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templ
  */
 
 const DIR = '/estimator/legacy-builders/';
-const PLAN_DIR = '/estimator/adu/funnel/';
 const AI = '(AI-generated example design)';
 
 const photo = (key: string, alt: string, dir = DIR): FunnelPhoto => ({ src: `${dir}${key}.webp`, srcSm: `${dir}${key}-sm.webp`, alt });
@@ -38,9 +37,14 @@ const MODEL_WORDS: Record<AduModel, string> = {
 const STANDARD_WORDS = 'warm-white stucco, white windows and a charcoal shingle roof';
 const LUXE_WORDS = 'smooth white stucco, black windows and door and a standing-seam metal roof';
 
-/** Step 1: the model's furnished floor plan (HomeQuote's ADU plans, one style and scale). */
+/**
+ * Step 1: the model's furnished floor plan, Legacy's own (2026-12-17): its front wall matches the
+ * step 2 exterior (the sliding glass door on the left, the entry door near the middle, the windows
+ * on the right). Sketches: scripts/legacy-builders-plan-sketches-front.py, rendered by kie.ai in
+ * the same style as HomeQuote's shared plans (which /estimator/adu keeps).
+ */
 const PLANS = Object.fromEntries(
-  ADU_MODELS.map((m) => [m, photo(`plan-${m}`, `Furnished 3D floor plan of a ${MODEL_WORDS[m]} ${AI}`, PLAN_DIR)]),
+  ADU_MODELS.map((m) => [m, photo(`plan-${m}`, `Furnished 3D floor plan of a ${MODEL_WORDS[m]} with a sliding glass door and the front door on its front wall ${AI}`)]),
 ) as Record<AduModel, FunnelPhoto>;
 
 /** Step 2: the model in the same landscaped backyard. */
@@ -89,7 +93,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     intro: {
       headline: 'We design, permit and build backyard ADUs, all under one license.',
       chip: 'Building across Los Angeles County',
-      photo: photo('plan-1bed', `Furnished 3D floor plan of a one-bedroom ADU ${AI}`, PLAN_DIR),
+      photo: photo('plan-1bed', `Furnished 3D floor plan of a one-bedroom ADU ${AI}`),
     },
     models: {
       heading: 'Pick your ADU',
