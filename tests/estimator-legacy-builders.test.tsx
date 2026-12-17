@@ -82,7 +82,7 @@ describe('the Legacy Builders estimator', () => {
   it('is a registered ADU funnel under the builder’s own name, licence and phone, prices hidden until contact', () => {
     expect(ESTIMATOR_SLUGS).toContain('legacy-builders');
     expect(contractor).toMatchObject({
-      trade: 'adu', experience: 'funnel', contractorName: 'Legacy Builders LA', licenseLabel: 'CSLB #1126676',
+      trade: 'adu', experience: 'funnel', contractorName: 'Legacy Builders LA', licenseLabel: 'ADU design & build',
       phone: '(323) 600-4813', funnelSlug: 'legacy-builders', revealRange: 'after_contact', pricesConfirmed: true,
     });
     expect(contractor.network).toBeUndefined();
@@ -213,7 +213,9 @@ describe('pages', () => {
     expect(html).not.toContain('id="fn-timeline"');
     expect(t).not.toMatch(/\b(weeks?|months?)\b/i);
     for (const id of ['studio', '1bed', '2bed', '3bed']) expect(html).toContain(`href="/estimator/legacy-builders/design?step=1&amp;model=${id}"`);
-    expect(t).toContain('CSLB #1126676');
+    // No license number or "licensed" wording while the license shows suspended (2026-12-17).
+    expect(t).not.toContain('CSLB');
+    expect(t).not.toMatch(/licensed|bonded|insured/i);
     // No price on the landing (revealed only after the contact step).
     expect(t).not.toMatch(/\$\d/);
     const meta = await landingMetadata({ params: Promise.resolve({ slug: 'legacy-builders' }) });
@@ -269,7 +271,7 @@ describe('lead through the legacy-builders client funnel', () => {
     expect(funnelConfig.questions.map((q) => q.id)).toEqual(['service', 'zip', 'homeowner', 'timeline']);
     expect(funnelConfig.logoIncludesName).toBe(true);
     expect(funnelConfig.primaryColor).toBe('#111111');
-    expect(funnelConfig.trust.license).toContain('CSLB #1126676');
+    expect(funnelConfig.trust.license).toBeUndefined();
     expect(funnelConfig.calendarProvider).toBe('homequote');
     expect(JSON.stringify(funnelConfig)).not.toMatch(/ballpark/i);
   });

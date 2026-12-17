@@ -49,7 +49,9 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   slug: 'legacy-builders',
   trade: 'adu',
   contractorName: 'Legacy Builders LA',
-  licenseLabel: 'CSLB #1126676',
+  // No license number or "licensed" wording while CSLB #1126676 shows suspended (2026-12-17, bond cancelled
+  // 09/20/2025): a suspended contractor may not advertise. Put 'CSLB #1126676' back once CSLB shows it active.
+  licenseLabel: 'ADU design & build',
   phone: '(323) 600-4813',
   website: 'https://legacy-builders-la.com',
   logoUrl: '/estimator/legacy-builders/logo.png',
@@ -65,5 +67,5 @@ export const LEGACY_BUILDERS_ESTIMATOR: ContractorEstimatorConfig = {
   pricesConfirmed: true,
   options: priceOverrides(),
   questionLabels: Object.fromEntries([...new Set(Object.values(MODEL_TIER))].map((tier) => [upgradeQuestionId('finish', tier), 'Legacy finish'])),
-  facts: ['Licensed, bonded & insured', 'Design, permits & build under one license', 'Free consultation'],
+  facts: ['Design, permits & build with one team', 'Free consultation'],
 };

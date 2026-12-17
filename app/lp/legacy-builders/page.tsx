@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { ForwardParams } from './forward-params';
-import { LpMotion, ModelCard, PhotoIn, Reveal, ScrollHeader, Stagger, StaggerItem, StickyCta } from './motion';
+import { LpMotion, ModelCard, PhotoIn, Reveal, ScrollHeader, Stagger, StaggerItem, StickyCta, StoryVideo } from './motion';
 import './lp.css';
 
 const sans = localFont({
@@ -19,7 +19,7 @@ const PHONE_HREF = 'tel:+13236004813';
 export const metadata: Metadata = {
   title: 'Legacy Builders LA · Backyard ADUs, built by a father and son',
   description:
-    'Legacy Builders LA is a family-owned design-build company. We design, permit and build backyard ADUs across Los Angeles. Get a free ADU estimate.',
+    'Legacy Builders LA is a father-and-son ADU company. We design, permit and build backyard ADUs across Los Angeles. See your ADU’s starting price.',
   robots: { index: false, follow: false },
   alternates: { canonical: '/lp/legacy-builders' },
 };
@@ -64,31 +64,43 @@ export default function LegacyBuildersLanding() {
       </ScrollHeader>
 
       <main id="main">
+        {/* The hero is plain HTML, no fade-in: it shows before JavaScript loads (Facebook and Instagram in-app browsers). */}
         <section className="lbp-hero">
-          <Stagger onLoad className="lbp-hero-copy" gap={0.1}>
-            <StaggerItem><p className="lbp-eyebrow">Family-owned · Los Angeles</p></StaggerItem>
-            <StaggerItem><h1>A father and son building backyard homes across LA.</h1></StaggerItem>
-            <StaggerItem><p className="lbp-lede">
-              Legacy Builders designs, permits and builds ADUs from start to finish. Watch Marty tell the story of
-              growing up on his dad Rudy’s job sites, then design yours and get a free estimate.
-            </p></StaggerItem>
-            <StaggerItem className="lbp-ctas">
-              <a data-fwd href={`${DESIGN}?step=1`} className="lbp-btn">Design your ADU</a>
-              <a href="#story" className="lbp-link">Watch our story ↓</a>
-            </StaggerItem>
-          </Stagger>
-          <Reveal className="lbp-video" delay={0.25}>
-            <div id="story" className="lbp-video-in">
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              poster={`${ASSET}/vsl-poster.jpg`}
-              src={`${ASSET}/vsl.mp4`}
-              aria-label="Marty of Legacy Builders on working alongside his dad, Rudy"
-            />
+          <div className="lbp-hero-copy">
+            <p className="lbp-eyebrow">Father &amp; son · Los Angeles</p>
+            <h1>Backyard ADUs across LA, designed, permitted and built by a father and son.</h1>
+            <p className="lbp-lede">
+              We design, permit and build your ADU start to finish. Pick a plan and see your starting price in about a minute.
+            </p>
+            <div className="lbp-ctas">
+              <a data-fwd href={`${DESIGN}?step=1`} className="lbp-btn">See my ADU price</a>
+              <a href="#story" className="lbp-link">Watch Marty’s story (1:24) ↓</a>
             </div>
+            <p className="lbp-micro">5 quick taps, then we’ll ask where to send it. No obligation.</p>
+          </div>
+          <div id="story" className="lbp-video">
+            <StoryVideo
+              src={`${ASSET}/vsl.mp4`}
+              poster={`${ASSET}/vsl-poster.jpg`}
+              label="Marty of Legacy Builders on growing up on his dad Rudy’s job sites"
+              caption="Marty on growing up on his dad Rudy’s job sites · 1:24"
+            />
+          </div>
+        </section>
+
+        <section className="lbp-section lbp-quick" data-hide-sticky>
+          <Reveal>
+            <h2 className="lbp-quick-h">Which ADU are you thinking about?</h2>
           </Reveal>
+          <Stagger className="lbp-models lbp-models-compact" gap={0.06}>
+            {MODELS.map((m) => (
+              <ModelCard key={m.id} href={`${DESIGN}?step=2&model=${m.id}`} className="lbp-model">
+                <strong>{m.title}</strong>
+                <span>{m.specs}</span>
+                <em>See price →</em>
+              </ModelCard>
+            ))}
+          </Stagger>
         </section>
 
         <Reveal as="section" className="lbp-quote">
@@ -98,6 +110,20 @@ export default function LegacyBuildersLanding() {
           </blockquote>
           <p>Marty, co-founder of Legacy Builders</p>
         </Reveal>
+
+        <section className="lbp-section">
+          <Reveal>
+            <p className="lbp-eyebrow">Finished work</p>
+            <h2>One of our finished ADUs in Los Angeles.</h2>
+          </Reveal>
+          <div className="lbp-gallery">
+            <PhotoIn className="lbp-wide"><Img name="lincoln-exterior-2" alt="A finished Legacy Builders ADU with a gable roof, lit sconces and a wood front door" /></PhotoIn>
+            <PhotoIn delay={0.08}><Img name="lincoln-great-room" alt="Open living room in a finished ADU" /></PhotoIn>
+            <PhotoIn delay={0.16}><Img name="lincoln-kitchen-2" alt="ADU kitchen with sage cabinets and a farmhouse sink" /></PhotoIn>
+            <PhotoIn delay={0.24}><Img name="lincoln-bath" alt="ADU bathroom" /></PhotoIn>
+            <PhotoIn delay={0.32}><Img name="lincoln-kitchen" alt="The ADU kitchen and dining area" /></PhotoIn>
+          </div>
+        </section>
 
         <section className="lbp-section">
           <Reveal>
@@ -154,32 +180,18 @@ export default function LegacyBuildersLanding() {
           </Stagger>
         </section>
 
-        <section className="lbp-section">
-          <Reveal>
-            <p className="lbp-eyebrow">Finished work</p>
-            <h2>Bright, open and made to last.</h2>
-          </Reveal>
-          <div className="lbp-gallery">
-            <PhotoIn className="lbp-wide"><Img name="lincoln-dusk" alt="A finished Legacy Builders ADU at dusk" /></PhotoIn>
-            <PhotoIn delay={0.08}><Img name="lincoln-great-room" alt="Open living room in a finished ADU" /></PhotoIn>
-            <PhotoIn delay={0.16}><Img name="lincoln-kitchen" alt="ADU kitchen" /></PhotoIn>
-            <PhotoIn delay={0.24}><Img name="lincoln-bath" alt="ADU bathroom" /></PhotoIn>
-            <PhotoIn delay={0.32}><Img name="lincoln-exterior" alt="ADU exterior" /></PhotoIn>
-          </div>
-        </section>
-
-        <section className="lbp-section lbp-form" id="estimate">
+        <section className="lbp-section lbp-form" id="estimate" data-hide-sticky>
           <Reveal>
             <p className="lbp-eyebrow">Free ADU estimate</p>
-            <h2>Which ADU are you thinking about?</h2>
-            <p className="lbp-sub">Pick one to start. A few quick taps, then we’ll show your estimate and set up a free visit.</p>
+            <h2>Ready to see your price?</h2>
+            <p className="lbp-sub">Pick one to start. A few quick taps, then we’ll show your starting price and set up a free visit.</p>
           </Reveal>
           <Stagger className="lbp-models" gap={0.08}>
             {MODELS.map((m) => (
               <ModelCard key={m.id} href={`${DESIGN}?step=2&model=${m.id}`} className="lbp-model">
                 <strong>{m.title}</strong>
                 <span>{m.specs}</span>
-                <em>Start →</em>
+                <em>See price →</em>
               </ModelCard>
             ))}
           </Stagger>
@@ -192,13 +204,13 @@ export default function LegacyBuildersLanding() {
 
       <footer className="lbp-foot">
         <img src={`${ASSET}/logo_232.png`} alt="" className="lbp-logo" width={100} height={40} />
-        <p>Legacy Builders LA · Family-owned design-build · Los Angeles</p>
+        <p>Legacy Builders LA · Father-and-son ADU builders · Los Angeles</p>
         <p>
           <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
         </p>
       </footer>
 
-      <StickyCta href={`${DESIGN}?step=1`} className="lbp-sticky">Design your ADU · free estimate</StickyCta>
+      <StickyCta href={`${DESIGN}?step=1`} className="lbp-sticky">See my ADU price · free</StickyCta>
     </div>
     </LpMotion>
   );

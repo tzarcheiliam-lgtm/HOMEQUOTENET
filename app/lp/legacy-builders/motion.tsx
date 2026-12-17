@@ -8,7 +8,7 @@
  * drops movement; the sticky bar and header still work.
  */
 import { LazyMotion, MotionConfig, domAnimation, m, useMotionValueEvent, useScroll, AnimatePresence, type Variants } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { forwardHref } from './forward-params';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -88,9 +88,9 @@ export function ScrollHeader({ children, className }: { children: ReactNode; cla
 }
 
 /**
- * Phones: the "Design your ADU" bar slides up after the hero's own button has
- * scrolled away, and slides back down while the estimate section (which has
- * its own buttons) is on screen.
+ * Phones: the "See my ADU price" bar slides up after the hero's own button has
+ * scrolled away, and slides back down while a section with its own model
+ * buttons ([data-hide-sticky]) is on screen.
  */
 export function StickyCta({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   const { scrollY } = useScroll();
@@ -101,10 +101,18 @@ export function StickyCta({ href, children, className }: { href: string; childre
   useEffect(() => setLink(forwardHref(href, window.location.search)), [href]);
   useMotionValueEvent(scrollY, 'change', (y) => setPastHero(y > window.innerHeight * 0.6));
   useEffect(() => {
-    const form = document.getElementById('estimate');
-    if (!form || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setAtForm(e.isIntersecting), { threshold: 0.15 });
-    io.observe(form);
+    // Every section with its own model buttons (#estimate and the quick picker under the video).
+    const els = Array.from(document.querySelectorAll('[data-hide-sticky]'));
+    if (!els.length || typeof IntersectionObserver === 'undefined') return;
+    const visible = new Set<Element>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target));
+        setAtForm(visible.size > 0);
+      },
+      { threshold: 0.15 },
+    );
+    els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
   const show = pastHero && !atForm;
@@ -141,5 +149,43 @@ export function ModelCard({ href, children, className }: { href: string; childre
     >
       {children}
     </m.a>
+  );
+}
+
+/**
+ * Marty's video: the poster with a large play button and a caption until it is
+ * tapped, then the native player with sound and controls. The captions are
+ * burned into the video, so it also works muted.
+ */
+export function StoryVideo({ src, poster, label, caption }: { src: string; poster: string; label: string; caption: string }) {
+  const [playing, setPlaying] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  return (
+    <div className="lbp-player">
+      <video
+        ref={ref}
+        controls={playing}
+        playsInline
+        preload="metadata"
+        poster={poster}
+        src={src}
+        aria-label={label}
+        onPlay={() => setPlaying(true)}
+      />
+      {playing ? null : (
+        <button
+          type="button"
+          className="lbp-play"
+          onClick={() => {
+            setPlaying(true);
+            void ref.current?.play();
+          }}
+        >
+          <span className="lbp-play-icon" aria-hidden="true" />
+          <span className="lbp-play-text">{caption}</span>
+          <span className="sr-only">Play the video</span>
+        </button>
+      )}
+    </div>
   );
 }

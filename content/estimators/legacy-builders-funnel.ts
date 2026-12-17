@@ -80,8 +80,8 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   // Legacy Builders' brand is black and white (the LB wordmark): black for every action instead of the funnel blue.
   theme: { accent: '#111111', accentHover: '#2b2b2b', accentPress: '#000000', accentInk: '#111111', focus: 'rgb(17 17 17 / 0.3)' },
   landing: {
-    // From their site footer ("LICENSED, BONDED & INSURED · CSLB #1126676") and FAQ (Los Angeles County).
-    announcement: 'Licensed ADU builder · Los Angeles County',
+    // No "licensed" wording while their CSLB license shows suspended (2026-12-17); housing-ad rules: no rental, family or tenant lines.
+    announcement: 'ADU design & building · Los Angeles County',
     headline: 'Backyard homes, built to last',
     subline: 'Design your ADU in 60 seconds and see its starting price, with a free consultation.',
     cta: 'Design your ADU',
@@ -89,9 +89,8 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     heroAlt: `A new one-bedroom backyard ADU with smooth white stucco, black windows and a standing-seam metal roof, in a landscaped backyard ${AI}`,
     // public/estimator/legacy-builders/logo.png: the LB LEGACY BUILDERS wordmark, trimmed (785 x 160).
     logo: { aspect: 785 / 160 },
-    // Their site: "Design, permitting, and construction, all managed under one license."
     intro: {
-      headline: 'We design, permit and build backyard ADUs, all under one license.',
+      headline: 'We design, permit and build backyard ADUs, with one team from start to finish.',
       chip: 'Building across Los Angeles County',
       photo: photo('plan-1bed', `Furnished 3D floor plan of a one-bedroom ADU ${AI}`),
     },
@@ -100,9 +99,9 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
       subline: 'Four floor plans to start from. Choose one, then make it yours.',
       cta: 'Design this model',
       items: [
-        { optionId: 'studio', title: 'Studio', specs: 'Studio · 1 bath · about 350 sq ft', tagline: 'A home office, a guest suite or a rental that pays its way.', photo: photo('ext-studio-luxe', `A new studio ADU in a landscaped backyard ${AI}`) },
-        { optionId: '1bed', title: 'One bedroom', specs: '1 bed · 1 bath · about 500 sq ft', tagline: 'Room for family to stay close, with a door that closes.', photo: photo('ext-1bed-standard', `A new one-bedroom ADU in a landscaped backyard ${AI}`) },
-        { optionId: '2bed', title: 'Two bedroom', specs: '2 bed · 1 or 2 baths · about 750 sq ft', tagline: 'A full home for a growing family or a long-term tenant.', photo: photo('ext-2bed-luxe', `A new two-bedroom ADU in a landscaped backyard ${AI}`) },
+        { optionId: 'studio', title: 'Studio', specs: 'Studio · 1 bath · about 350 sq ft', tagline: 'A home office, a guest suite or a quiet studio.', photo: photo('ext-studio-luxe', `A new studio ADU in a landscaped backyard ${AI}`) },
+        { optionId: '1bed', title: 'One bedroom', specs: '1 bed · 1 bath · about 500 sq ft', tagline: 'A private bedroom with a door that closes.', photo: photo('ext-1bed-standard', `A new one-bedroom ADU in a landscaped backyard ${AI}`) },
+        { optionId: '2bed', title: 'Two bedroom', specs: '2 bed · 1 or 2 baths · about 750 sq ft', tagline: 'Two bedrooms and a full kitchen.', photo: photo('ext-2bed-luxe', `A new two-bedroom ADU in a landscaped backyard ${AI}`) },
         { optionId: '3bed', title: 'Three bedroom', specs: '3 bed · 2 baths · about 1,000 sq ft', tagline: 'Our largest plan: space for everyone under one roof.', photo: photo('ext-3bed-standard', `A new three-bedroom ADU in a landscaped backyard ${AI}`) },
       ],
       note: 'Have a different layout in mind? Bring it to your free consultation.',
@@ -199,10 +198,10 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   contactStep: {
     eyebrow: 'Last step',
     headline: 'Your estimate is ready.',
-    subline: 'Where should we send it?',
+    subline: 'Where should we send it? Your starting price is on the next screen. No cost, no obligation.',
     cta: 'Get my estimate',
     homeowner: { label: 'Are you the homeowner?', yes: 'Yes', no: 'No' },
-    trustLine: 'Free consultation · Licensed, bonded & insured · No obligation',
+    trustLine: 'Free consultation · No obligation',
   },
   bookingStep: {
     headline: 'Book your free consultation',
