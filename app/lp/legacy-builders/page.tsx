@@ -137,10 +137,11 @@ export default function LegacyBuildersLanding() {
             <h2>Every stage, done by one team.</h2>
           </Reveal>
           <div className="lbp-strip">
-            <PhotoIn><Img name="vb-before-pool" alt="A backyard before the build" /></PhotoIn>
-            <PhotoIn delay={0.1}><Img name="bw-footings" alt="Footings for a backyard ADU" /></PhotoIn>
-            <PhotoIn delay={0.2}><Img name="bw-framing" alt="Wall framing going up" /></PhotoIn>
-            <PhotoIn delay={0.3}><Img name="lincoln-exterior" alt="A finished Legacy Builders ADU, ready to move in" /></PhotoIn>
+            {/* One project (Burwood), start to finish: the cleared yard, the foundation forms, the framed shell, the finished living room. */}
+            <PhotoIn><Img name="bw-lot" alt="The backyard before the build, full of old junk" /></PhotoIn>
+            <PhotoIn delay={0.1}><Img name="bw-forms" alt="Foundation forms set for the new ADU" /></PhotoIn>
+            <PhotoIn delay={0.2}><Img name="bw-shell" alt="The ADU framed and sided, with the inside framing showing through the door" /></PhotoIn>
+            <PhotoIn delay={0.3}><Img name="bw-living" alt="The finished ADU living room, ready to move in" /></PhotoIn>
           </div>
           <Stagger className="lbp-steps" gap={0.12}>
             {STEPS.map((s) => (
