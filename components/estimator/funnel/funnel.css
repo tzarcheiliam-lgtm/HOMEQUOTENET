@@ -151,8 +151,15 @@
     scale: 0.99;
   }
   .es-fn .fn-option[data-selected] {
-    border-color: var(--fn-blue);
-    box-shadow: inset 0 0 0 1px var(--fn-blue);
+    border-color: transparent;
+  }
+  /* The selected outline (2 px, drawn over the hairline): a motion layer that glides between options. */
+  .es-fn .fn-ring {
+    position: absolute;
+    inset: -1px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 2px var(--fn-blue);
+    pointer-events: none;
   }
   @media (hover: hover) and (pointer: fine) {
     .es-fn .fn-option:not([data-selected]):hover {
@@ -167,12 +174,19 @@
   /* Step bar fill: transform only. */
   .es-fn .fn-bar-fill {
     transform-origin: left center;
-    transition: transform 260ms var(--fn-ease-out);
+    transition: transform 520ms var(--fn-ease-out);
   }
 
   /* Photo layers: the picked one fades in over the others (all loaded, so a tap swaps instantly). */
+  /* …and settles from a slight zoom, so a pick feels like the photo responds rather than cuts. */
   .es-fn .fn-layer {
-    transition: opacity 180ms ease-out;
+    transition:
+      opacity 320ms ease-out,
+      transform 900ms var(--fn-ease-out);
+    transform: scale(1.035);
+  }
+  .es-fn .fn-layer.opacity-100 {
+    transform: none;
   }
   /*
    * Behind a room photo shown whole (photoBackdrop 'blur'): the same photo,
@@ -198,10 +212,21 @@
     }
   }
   .es-fn .fn-enter-fwd {
-    animation: fn-in-fwd 200ms var(--fn-ease-out) both;
+    animation: fn-in-fwd 340ms var(--fn-ease-out) both;
   }
   .es-fn .fn-enter-back {
-    animation: fn-in-back 200ms var(--fn-ease-out) both;
+    animation: fn-in-back 340ms var(--fn-ease-out) both;
+  }
+  /* On a new screen the option cards follow the photo in, one after another (40 ms apart). */
+  @keyframes fn-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+    }
+  }
+  .es-fn :is(.fn-enter-fwd, .fn-enter-back) .fn-option {
+    animation: fn-rise 420ms var(--fn-ease-out) both;
+    animation-delay: calc(80ms + var(--fn-i, 0) * 45ms);
   }
 
   /* Landing: the photo rises out of the sky behind the button. */
@@ -235,12 +260,16 @@
     .es-fn .fn-layer {
       transition: none;
     }
+    .es-fn .fn-layer {
+      transform: none;
+    }
     .es-fn .fn-btn:active,
     .es-fn .fn-option:active {
       scale: none;
     }
     .es-fn .fn-enter-fwd,
     .es-fn .fn-enter-back,
+    .es-fn :is(.fn-enter-fwd, .fn-enter-back) .fn-option,
     .es-fn .fn-pop {
       animation: none;
     }

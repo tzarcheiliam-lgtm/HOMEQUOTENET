@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { ForwardParams } from './forward-params';
+import { LpMotion, ModelCard, PhotoIn, Reveal, ScrollHeader, Stagger, StaggerItem, StickyCta } from './motion';
 import './lp.css';
 
 const sans = localFont({
@@ -53,29 +54,31 @@ function Img({ name, alt, className }: { name: string; alt: string; className?: 
 
 export default function LegacyBuildersLanding() {
   return (
+    <LpMotion>
     <div className={`lbp ${sans.variable}`}>
       <ForwardParams />
 
-      <header className="lbp-top">
+      <ScrollHeader className="lbp-top">
         <img src={`${ASSET}/logo_232.png`} alt="Legacy Builders LA" className="lbp-logo" width={110} height={44} />
         <a href={PHONE_HREF} className="lbp-call">Call {PHONE}</a>
-      </header>
+      </ScrollHeader>
 
       <main id="main">
         <section className="lbp-hero">
-          <div className="lbp-hero-copy">
-            <p className="lbp-eyebrow">Family-owned · Los Angeles</p>
-            <h1>A father and son building backyard homes across LA.</h1>
-            <p className="lbp-lede">
+          <Stagger onLoad className="lbp-hero-copy" gap={0.1}>
+            <StaggerItem><p className="lbp-eyebrow">Family-owned · Los Angeles</p></StaggerItem>
+            <StaggerItem><h1>A father and son building backyard homes across LA.</h1></StaggerItem>
+            <StaggerItem><p className="lbp-lede">
               Legacy Builders designs, permits and builds ADUs from start to finish. Watch Marty tell the story of
               growing up on his dad Rudy’s job sites, then design yours and get a free estimate.
-            </p>
-            <div className="lbp-ctas">
+            </p></StaggerItem>
+            <StaggerItem className="lbp-ctas">
               <a data-fwd href={`${DESIGN}?step=1`} className="lbp-btn">Design your ADU</a>
               <a href="#story" className="lbp-link">Watch our story ↓</a>
-            </div>
-          </div>
-          <div className="lbp-video" id="story">
+            </StaggerItem>
+          </Stagger>
+          <Reveal className="lbp-video" delay={0.25}>
+            <div id="story" className="lbp-video-in">
             <video
               controls
               playsInline
@@ -84,86 +87,101 @@ export default function LegacyBuildersLanding() {
               src={`${ASSET}/vsl.mp4`}
               aria-label="Marty of Legacy Builders on working alongside his dad, Rudy"
             />
-          </div>
+            </div>
+          </Reveal>
         </section>
 
-        <section className="lbp-quote">
+        <Reveal as="section" className="lbp-quote">
           <blockquote>
             “For me, there’s nothing quite like finishing a project, looking back, and appreciating what my dad and I
             have built together.”
           </blockquote>
           <p>Marty, co-founder of Legacy Builders</p>
-        </section>
+        </Reveal>
 
         <section className="lbp-section">
-          <p className="lbp-eyebrow">One real project</p>
-          <h2>From an empty pool to a backyard home.</h2>
-          <p className="lbp-sub">A Los Angeles backyard with an old, drained pool and a worn-out garage, turned into a new ADU.</p>
+          <Reveal>
+            <p className="lbp-eyebrow">One real project</p>
+            <h2>From an empty pool to a backyard home.</h2>
+            <p className="lbp-sub">A Los Angeles backyard with an old, drained pool and a worn-out garage, turned into a new ADU.</p>
+          </Reveal>
           <div className="lbp-before-after">
-            <figure>
-              <Img name="vb-before-pool" alt="The backyard before: an old, empty pool and a small garage" />
-              <figcaption>Before</figcaption>
-            </figure>
-            <figure>
-              <Img name="vb-before-build" alt="The new ADU going up beside the old pool" />
-              <figcaption>During</figcaption>
-            </figure>
-            <figure>
-              <Img name="vb-after-yard" alt="The finished ADU opening onto a refreshed pool and lawn" />
-              <figcaption>After</figcaption>
-            </figure>
+            <PhotoIn className="lbp-fig" delay={0.0}>
+              <figure>
+                <Img name="vb-before-pool" alt="The backyard before: an old, empty pool and a small garage" />
+                <figcaption>Before</figcaption>
+              </figure>
+            </PhotoIn>
+            <PhotoIn className="lbp-fig" delay={0.12}>
+              <figure>
+                <Img name="vb-before-build" alt="The new ADU going up beside the old pool" />
+                <figcaption>During</figcaption>
+              </figure>
+            </PhotoIn>
+            <PhotoIn className="lbp-fig" delay={0.24}>
+              <figure>
+                <Img name="vb-after-yard" alt="The finished ADU opening onto a refreshed pool and lawn" />
+                <figcaption>After</figcaption>
+              </figure>
+            </PhotoIn>
           </div>
           <div className="lbp-pair">
-            <Img name="vb-after-living" alt="The finished ADU living room with the kitchen behind it" />
-            <Img name="vb-after-kitchen" alt="The finished ADU kitchen" />
+            <PhotoIn><Img name="vb-after-living" alt="The finished ADU living room with the kitchen behind it" /></PhotoIn>
+            <PhotoIn delay={0.12}><Img name="vb-after-kitchen" alt="The finished ADU kitchen" /></PhotoIn>
           </div>
         </section>
 
         <section className="lbp-section lbp-dark">
-          <p className="lbp-eyebrow">Built the right way</p>
-          <h2>Every stage, done by one team.</h2>
+          <Reveal>
+            <p className="lbp-eyebrow">Built the right way</p>
+            <h2>Every stage, done by one team.</h2>
+          </Reveal>
           <div className="lbp-strip">
-            <Img name="vb-before-pool" alt="A backyard before the build" />
-            <Img name="bw-footings" alt="Footings for a backyard ADU" />
-            <Img name="bw-framing" alt="Wall framing going up" />
-            <Img name="lincoln-exterior" alt="A finished Legacy Builders ADU, ready to move in" />
+            <PhotoIn><Img name="vb-before-pool" alt="A backyard before the build" /></PhotoIn>
+            <PhotoIn delay={0.1}><Img name="bw-footings" alt="Footings for a backyard ADU" /></PhotoIn>
+            <PhotoIn delay={0.2}><Img name="bw-framing" alt="Wall framing going up" /></PhotoIn>
+            <PhotoIn delay={0.3}><Img name="lincoln-exterior" alt="A finished Legacy Builders ADU, ready to move in" /></PhotoIn>
           </div>
-          <ol className="lbp-steps">
+          <Stagger className="lbp-steps" gap={0.12}>
             {STEPS.map((s) => (
-              <li key={s.n}>
+              <StaggerItem key={s.n}>
                 <span>{s.n}</span>
                 <h3>{s.title}</h3>
                 <p>{s.text}</p>
-              </li>
+              </StaggerItem>
             ))}
-          </ol>
+          </Stagger>
         </section>
 
         <section className="lbp-section">
-          <p className="lbp-eyebrow">Finished work</p>
-          <h2>Bright, open and made to last.</h2>
+          <Reveal>
+            <p className="lbp-eyebrow">Finished work</p>
+            <h2>Bright, open and made to last.</h2>
+          </Reveal>
           <div className="lbp-gallery">
-            <Img name="lincoln-dusk" alt="A finished Legacy Builders ADU at dusk" className="lbp-wide" />
-            <Img name="lincoln-great-room" alt="Open living room in a finished ADU" />
-            <Img name="lincoln-kitchen" alt="ADU kitchen" />
-            <Img name="lincoln-bath" alt="ADU bathroom" />
-            <Img name="lincoln-exterior" alt="ADU exterior" />
+            <PhotoIn className="lbp-wide"><Img name="lincoln-dusk" alt="A finished Legacy Builders ADU at dusk" /></PhotoIn>
+            <PhotoIn delay={0.08}><Img name="lincoln-great-room" alt="Open living room in a finished ADU" /></PhotoIn>
+            <PhotoIn delay={0.16}><Img name="lincoln-kitchen" alt="ADU kitchen" /></PhotoIn>
+            <PhotoIn delay={0.24}><Img name="lincoln-bath" alt="ADU bathroom" /></PhotoIn>
+            <PhotoIn delay={0.32}><Img name="lincoln-exterior" alt="ADU exterior" /></PhotoIn>
           </div>
         </section>
 
         <section className="lbp-section lbp-form" id="estimate">
-          <p className="lbp-eyebrow">Free ADU estimate</p>
-          <h2>Which ADU are you thinking about?</h2>
-          <p className="lbp-sub">Pick one to start. A few quick taps, then we’ll show your estimate and set up a free visit.</p>
-          <div className="lbp-models">
+          <Reveal>
+            <p className="lbp-eyebrow">Free ADU estimate</p>
+            <h2>Which ADU are you thinking about?</h2>
+            <p className="lbp-sub">Pick one to start. A few quick taps, then we’ll show your estimate and set up a free visit.</p>
+          </Reveal>
+          <Stagger className="lbp-models" gap={0.08}>
             {MODELS.map((m) => (
-              <a key={m.id} data-fwd href={`${DESIGN}?step=2&model=${m.id}`} className="lbp-model">
+              <ModelCard key={m.id} href={`${DESIGN}?step=2&model=${m.id}`} className="lbp-model">
                 <strong>{m.title}</strong>
                 <span>{m.specs}</span>
                 <em>Start →</em>
-              </a>
+              </ModelCard>
             ))}
-          </div>
+          </Stagger>
           <p className="lbp-note">
             Not sure yet? <a data-fwd href={`${DESIGN}?step=1`}>Design it step by step</a> or call us at{' '}
             <a href={PHONE_HREF}>{PHONE}</a>.
@@ -179,7 +197,8 @@ export default function LegacyBuildersLanding() {
         </p>
       </footer>
 
-      <a data-fwd href={`${DESIGN}?step=1`} className="lbp-sticky">Design your ADU · free estimate</a>
+      <StickyCta href={`${DESIGN}?step=1`} className="lbp-sticky">Design your ADU · free estimate</StickyCta>
     </div>
+    </LpMotion>
   );
 }

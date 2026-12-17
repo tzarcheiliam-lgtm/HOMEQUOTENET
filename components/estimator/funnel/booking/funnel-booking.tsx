@@ -9,6 +9,7 @@ import type { FunnelBookingScreenProps } from '../screens';
 import { bookingFrameUrl, plainBookingTitle, priceEyebrow, priceRange, readCalendlyMessage } from './state';
 import { ShareDesignButton } from './share-design';
 import { RoofPreview } from './roof-preview';
+import { CountUp } from './count-up';
 import { designNoun, shareDesignPath, shareMessage } from '@/lib/estimator/share';
 
 /**
@@ -114,14 +115,14 @@ export function FunnelBookingScreen({
           {priceEyebrow(spec, selection)}
         </p>
         <p className="mt-2.5 text-[clamp(26px,7.6vw,31px)] font-medium leading-[1.1] tracking-[-0.02em] text-[var(--fn-ink)] tabular-nums [text-wrap:balance]">
-          {range ?? step.noRangeText ?? 'Priced at your free on-site visit'}
+          {range ? <CountUp text={range} /> : (step.noRangeText ?? 'Priced at your free on-site visit')}
         </p>
         {monthly && example ? (
           // Right under the range: an example payment, never an offer (the fine print is behind "See details"). Demo-only unless step.financingLive.
           <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5" data-funnel-demo-financing="">
             <p className="text-[16.5px] leading-[24px] text-[var(--fn-text)] tabular-nums">
               {monthlyParts(monthly).before}
-              <span className="font-medium text-[var(--fn-ink)]">{monthlyParts(monthly).amount}</span>
+              <span className="font-medium text-[var(--fn-ink)]"><CountUp text={monthlyParts(monthly).amount} /></span>
               {monthlyParts(monthly).after}
             </p>
             {step.financingLive ? null : (

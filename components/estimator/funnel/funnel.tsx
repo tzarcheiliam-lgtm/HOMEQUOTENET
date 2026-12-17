@@ -1,8 +1,9 @@
 'use client';
 
 import './funnel.css';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import Link from 'next/link';
+import { LazyMotion, MotionConfig, domMax, m } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
 import { activeSteps, designRecap, normalizeFunnelSelection, stepOptionPhotos, stepPhotoFrame } from '@/lib/estimator/funnel/engine';
 import type { FunnelSelection, FunnelSpec } from '@/lib/estimator/funnel/types';
@@ -227,6 +228,8 @@ export function Funnel({
   const Main = embedded ? 'div' : 'main';
 
   return (
+    <LazyMotion features={domMax} strict>
+    <MotionConfig reducedMotion="user">
     <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" style={funnelThemeStyle(spec)} data-funnel-screen={screenParam(screen)}>
       {embedded ? null : (
         <header className="mx-auto flex h-[46px] w-full max-w-[1120px] items-center px-5 sm:px-8 lg:h-[68px]">
@@ -307,6 +310,8 @@ export function Funnel({
       </Main>
       {embedded ? null : <FunnelFooter contractor={contractor} note={spec.photoNote} />}
     </div>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
 
@@ -394,10 +399,12 @@ function StepScreen({
       <fieldset className="mt-5 lg:mt-6">
         <legend className="sr-only">{step.label}</legend>
         <div className="flex flex-col gap-3">
-          {step.options.map((o) => {
+          {step.options.map((o, i) => {
             const on = o.id === picked;
             return (
-              <label key={o.id} className="fn-option px-[15px] py-[10px] lg:px-5 lg:py-[14px]" data-selected={on ? '' : undefined}>
+              <label key={o.id} className="fn-option px-[15px] py-[10px] lg:px-5 lg:py-[14px]" data-selected={on ? '' : undefined} style={{ '--fn-i': i } as CSSProperties}>
+                {/* The selected outline glides from the old pick to the new one (one shared layout id per question). */}
+                {on ? <m.span layoutId={`fn-ring-${step.id}`} aria-hidden="true" className="fn-ring" transition={{ type: 'spring', stiffness: 560, damping: 40, mass: 0.8 }} /> : null}
                 <input
                   type="radio"
                   name={step.id}
