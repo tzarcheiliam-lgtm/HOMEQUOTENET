@@ -20,10 +20,10 @@
  * Optional env:
  *   CALL_OUT_DEVICE  default "BlackHole 2ch"  (FaceTime plays here; the line page listens to it)
  *   CALL_IN_DEVICE   default "BlackHole 16ch" (the line page plays the caller here; FaceTime's mic)
- *   CHROME_PATH      default /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+ *   CHROME_APP       default "Google Chrome" (started with `open -n -a`, so macOS charges its mic use to Chrome, not node)
  *   BRIDGE_DRY_RUN=true  log what would happen, dial nothing
  */
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +34,8 @@ const TOKEN = process.env.SMS_BRIDGE_TOKEN ?? '';
 const DRY = process.env.BRIDGE_DRY_RUN === 'true';
 const OUT_DEVICE = process.env.CALL_OUT_DEVICE ?? 'BlackHole 2ch';
 const IN_DEVICE = process.env.CALL_IN_DEVICE ?? 'BlackHole 16ch';
-const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME_APP = process.env.CHROME_APP ?? 'Google Chrome';
+const DEBUG_PORT = 9333; // the line window's DevTools port, local only: lets the bridge read its status
 const CHROME_PROFILE = join(homedir(), '.homequote-sms-bridge', 'call-line-chrome');
 const POLL_MS = 2000;
 
@@ -140,8 +141,93 @@ async function endFaceTimeCall() {
   await run('osascript', ['-e', 'tell application "FaceTime" to quit']).catch(() => null);
 }
 
+// ---- answered / hung up --------------------------------------------------------------------------------------
+// While a FaceTime call is connected its banner (NotificationCenter) or window shows a running timer ("0:07").
+// No timer = still ringing; the timer going away after it was seen = the other person hung up.
+const TEXT_SCRIPT = `
+on collectText(el, depth, acc)
+  if depth > 16 then return acc
+  tell application "System Events"
+    set kids to {}
+    try
+      set kids to UI elements of el
+    end try
+    repeat with k in kids
+      try
+        set v to value of k
+        if v is not missing value then set end of acc to (v as text)
+      end try
+      try
+        set d to description of k
+        if d is not missing value then set end of acc to (d as text)
+      end try
+      set acc to my collectText(k, depth + 1, acc)
+    end repeat
+  end tell
+  return acc
+end collectText
+
+on run argv
+  set out to {}
+  tell application "System Events"
+    repeat with procName in argv
+      if exists process (procName as text) then
+        repeat with w in windows of process (procName as text)
+          set out to my collectText(w, 0, out)
+        end repeat
+      end if
+    end repeat
+  end tell
+  set AppleScript's text item delimiters to linefeed
+  return out as text
+end run`;
+
+async function callTimerShowing() {
+  try {
+    const { stdout } = await run('osascript', ['-e', TEXT_SCRIPT, 'NotificationCenter', 'FaceTime'], { timeout: 8000 });
+    return /(^|\s)\d{1,2}:\d{2}(\s|$)/m.test(stdout);
+  } catch { return false; }
+}
+
+// ---- the line window -----------------------------------------------------------------------------------------
+async function openLineWindow(url) {
+  await run('open', ['-n', '-a', CHROME_APP, '--args',
+    `--user-data-dir=${CHROME_PROFILE}`,
+    '--no-first-run', '--no-default-browser-check',
+    '--autoplay-policy=no-user-gesture-required',
+    '--use-fake-ui-for-media-stream', // grants the line page the mic without a prompt (this profile only)
+    `--remote-debugging-port=${DEBUG_PORT}`,
+    `--app=${url}`,
+  ]);
+}
+
+async function closeLineWindow() {
+  await run('pkill', ['-f', `--user-data-dir=${CHROME_PROFILE}`]).catch(() => null);
+}
+
+/** The line page's status text ("Phone line connected." ...), read over the local DevTools port. */
+async function lineStatus() {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json`)).json();
+    const page = targets.find((t) => t.type === 'page' && String(t.url).includes('/meet/mac-line'));
+    if (!page?.webSocketDebuggerUrl) return 'line page not found';
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    return await new Promise((resolve) => {
+      const timer = setTimeout(() => { ws.close(); resolve('no answer from line page'); }, 3000);
+      ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'document.body.innerText', returnByValue: true } }));
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(String(ev.data));
+        if (msg.id !== 1) return;
+        clearTimeout(timer); ws.close();
+        resolve(String(msg.result?.result?.value ?? '').trim().slice(0, 200));
+      };
+      ws.onerror = () => { clearTimeout(timer); resolve('line page unreachable'); };
+    });
+  } catch { return 'line page unreachable'; }
+}
+
 // ---- one call --------------------------------------------------------------------------------------------------
-let current = null; // { id, chrome, saved: { output, input } }
+let current = null; // { id, saved: { output, input }, answered, misses, watching }
 
 function lineUrl(pass) {
   const frag = Buffer.from(JSON.stringify({ serverUrl: pass.serverUrl, token: pass.token, in: OUT_DEVICE, out: IN_DEVICE }))
@@ -153,33 +239,48 @@ async function startCall(call) {
   log('call', call.id.slice(0, 8), 'to', call.to.slice(-4));
   if (DRY) { await api({ op: 'status', id: call.id, status: 'failed', error: 'Bridge is in dry-run mode.' }); return; }
   const saved = { output: await currentDevice('output'), input: await currentDevice('input') };
-  current = { id: call.id, chrome: null, saved };
+  current = { id: call.id, saved, answered: false, misses: 0, watching: false };
   try {
     await setDevice('output', OUT_DEVICE);
     await setDevice('input', IN_DEVICE);
-    current.chrome = spawn(CHROME, [
-      `--user-data-dir=${CHROME_PROFILE}`,
-      '--no-first-run', '--no-default-browser-check',
-      '--autoplay-policy=no-user-gesture-required',
-      '--use-fake-ui-for-media-stream', // grants the line page the mic without a prompt (this profile only)
-      `--app=${lineUrl(call.pass)}`,
-    ], { stdio: 'ignore' });
+    await closeLineWindow(); // a window left over from a crash
+    await openLineWindow(lineUrl(call.pass));
     await sleep(3000); // let the line join the room before the far end can pick up
+    log('line:', await lineStatus());
     const how = await dial(call.to);
-    log('dialed', `(${how})`);
-    await api({ op: 'status', id: call.id, status: 'live' });
+    log('dialed', `(${how})`); // stays "dialing" (Ringing… for the caller) until FaceTime shows the call timer
+    current.watching = true;
   } catch (e) {
     log('could not place the call:', String(e.message ?? e).split('\n')[0]);
     await finishCall('failed', 'The Mac could not place the call.');
   }
 }
 
+/** Called every loop: marks the call live when it is answered, and ends it when the other side hangs up. */
+async function watchCall() {
+  if (!current?.watching) return;
+  const showing = await callTimerShowing();
+  if (!current) return;
+  if (showing) {
+    current.misses = 0;
+    if (!current.answered) {
+      current.answered = true;
+      log('answered');
+      await api({ op: 'status', id: current.id, status: 'live' }).catch(() => null);
+    }
+  } else if (current.answered && ++current.misses >= 3) {
+    log('other side hung up');
+    await finishCall('ended');
+  }
+}
+
 async function finishCall(status = 'ended', error = null) {
   if (!current) return;
-  const { id, chrome, saved } = current;
+  const { id, saved } = current;
   current = null;
+  log('line at end:', await lineStatus());
   await endFaceTimeCall().catch(() => null);
-  try { chrome?.kill(); } catch { /* already closed */ }
+  await closeLineWindow();
   await setDevice('output', saved.output).catch(() => null);
   await setDevice('input', saved.input).catch(() => null);
   await api({ op: 'status', id, status, error }).catch(() => null);
@@ -196,6 +297,7 @@ for (;;) {
   try {
     const { call, hangups } = await api({ op: 'pull' });
     if (current && hangups.includes(current.id)) await finishCall('ended');
+    await watchCall();
     if (call) {
       if (current) await api({ op: 'status', id: call.id, status: 'failed', error: 'The Mac is already on a call.' });
       else await startCall(call);

@@ -1768,4 +1768,4 @@ identity in the video webhook → status `ending` → the Mac ends FaceTime and 
 queued 45 s, ending 30 s, any call 60 min. Do-not-call prospects are refused. Code: `lib/calls/mac-line{,.server}.ts`,
 `components/calls/mac-call-button.tsx`, tests `tests/mac-line.test.ts`. Limits: FaceTime Audio reaches iPhone
 users only (others fall back to a Continuity cell call from the paired iPhone); every call shows the owner's
-Apple ID; the bridge can't tell when the far end hangs up. Setup steps: `scripts/mac-sms-bridge/README.md`.
+Apple ID. The bridge reads FaceTime's call timer (Accessibility) to mark a call live when answered and to end it when the far end hangs up. Setup steps: `scripts/mac-sms-bridge/README.md`.

@@ -63,5 +63,8 @@ Set up once:
 5. Keep it running: copy `com.homequote.call-bridge.plist` to `~/Library/LaunchAgents/`, fill in the CHANGE_ME values, `launchctl load ~/Library/LaunchAgents/com.homequote.call-bridge.plist`.
 
 During a call the Mac's sound output and input are switched to the BlackHole devices, so you won't hear
-the Mac; they switch back when the call ends. When the person on the other end hangs up, the caller still
-presses Hang up (FaceTime doesn't tell the bridge). A call nobody hangs up closes after 60 minutes.
+the Mac; they switch back when the call ends. The caller sees "Ringing" until FaceTime shows the call timer
+(answered), then "Connected"; when the timer goes away (the other person hung up) the bridge ends the call.
+A call nobody hangs up closes after 60 minutes. The line window is started with `open -n -a "Google Chrome"`
+so macOS gives it Chrome's own microphone permission (macOS may ask once: Allow). The log shows the line
+page's status ("Phone line connected.") for each call.
