@@ -59,7 +59,7 @@ export function HourlyChart({
           ) : null}
         </span>
       </figcaption>
-      <div className="flex h-40 items-end gap-1 sm:gap-1.5" role="img" aria-label={`Calls by hour today: ${HOURS.map((h) => `${hourLabel(h)} ${today[h] ?? 0}`).join(', ')}`}>
+      <div className="flex h-40 items-end gap-1 sm:gap-1.5" role="img" aria-label={`Owner conversations by hour today: ${HOURS.map((h) => `${hourLabel(h)} ${today[h] ?? 0}`).join(', ')}`}>
         {HOURS.map((h) => {
           const t = today[h] ?? 0;
           const b = best[h] ?? 0;
@@ -139,7 +139,7 @@ function Week({ week, goal, todayKey }: { week: { key: string; calls: number }[]
         if (!d) return <span key={i} className="aspect-square rounded-md border border-dashed border-muted" aria-hidden="true" />;
         const f = Math.min(1, d.calls / goal);
         const done = d.calls >= goal;
-        const label = `${d.key}: ${d.calls} calls${done ? ' — goal hit' : ''}`;
+        const label = `${d.key}: ${d.calls} owner conversations${done ? ' — goal hit' : ''}`;
         return (
           <span
             key={d.key}

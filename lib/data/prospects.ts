@@ -1,4 +1,10 @@
 import 'server-only';
+import {
+  DEAD_MEETING_STATUSES,
+  OPEN_MEETING_STATUSES,
+  resultCutoff,
+  type ResultViewer,
+} from '@/lib/calls/meeting-results';
 import { createClient } from '@/lib/supabase/server';
 import type {
   ContractorProspect,
@@ -641,7 +647,8 @@ export async function listSalesAppointments(
     partner?: string;
     status?: SalesAppointmentStatus;
     upcoming?: boolean;
-    needsDecision?: boolean;
+    /** Past meetings still without a result, as `admin` or as the booking `partner` sees it (lib/calls/meeting-results.ts). */
+    needsResult?: ResultViewer;
     /** Scheduled at or after / before these instants (the calendar's visible range). */
     from?: string;
     to?: string;
@@ -657,12 +664,7 @@ export async function listSalesAppointments(
   if (filters.upcoming) query = query.gte('scheduled_at', new Date().toISOString());
   if (filters.from) query = query.gte('scheduled_at', filters.from);
   if (filters.to) query = query.lt('scheduled_at', filters.to);
-  // Past meetings that happened (or may have) and still have no sale outcome.
-  if (filters.needsDecision)
-    query = query
-      .lt('scheduled_at', new Date().toISOString())
-      .is('sale_outcome', null)
-      .not('status', 'in', '(cancelled,no_show)');
+  if (filters.needsResult) query = whereNeedsResult(query, filters.needsResult);
 
   const { data } = await query.limit(500);
   const nameById = new Map(callers.map((c) => [c.id, c.name]));
@@ -678,4 +680,31 @@ export async function listSalesAppointments(
       partner_name: rest.partner_id ? (nameById.get(rest.partner_id) ?? null) : null,
     };
   });
+}
+
+/**
+ * Narrows a prospect_sales_appointments query to past meetings that still need
+ * a result (the same rule as needsResult() in lib/calls/meeting-results.ts):
+ * an admin's are every past meeting not cancelled / no-show with no sale
+ * outcome; a partner's are past meetings still in an open status.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the PostgREST builder's generics differ per select
+function whereNeedsResult<Q extends { lt: any; is: any; not: any; in: any }>(query: Q, viewer: ResultViewer): Q {
+  const past = query.lt('scheduled_at', resultCutoff());
+  if (viewer === 'partner') return past.in('status', OPEN_MEETING_STATUSES);
+  return past.is('sale_outcome', null).not('status', 'in', `(${DEAD_MEETING_STATUSES.join(',')})`);
+}
+
+/**
+ * How many past sales meetings still need a result: for an admin, everyone's;
+ * for a caller or setter, the ones they booked. 0 when the read fails, so the
+ * reminder never breaks a page.
+ */
+export async function countMeetingsNeedingResult(me: { id: string; role: string }): Promise<number> {
+  const supabase = await createClient();
+  const viewer: ResultViewer = me.role === 'admin' ? 'admin' : 'partner';
+  let query = supabase.from('prospect_sales_appointments').select('id', { count: 'exact', head: true });
+  if (viewer === 'partner') query = query.eq('partner_id', me.id);
+  const { count, error } = await whereNeedsResult(query, viewer);
+  return error ? 0 : (count ?? 0);
 }
