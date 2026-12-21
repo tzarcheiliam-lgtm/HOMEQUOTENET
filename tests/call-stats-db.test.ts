@@ -71,7 +71,7 @@ beforeAll(async () => {
   await attempts(id.caller, 100, '2026-10-26T23:00:00Z');
   await attempts(id.caller, 1200, '2026-10-20T23:30:00Z', 'not_interested', 30);
   await attempts(id.caller, 36, '2026-10-27T18:40:00Z');
-  // A gatekeeper is logged but is not an owner conversation: it doesn't count (0080) and it breaks the combo.
+  // A gatekeeper counts toward the goal (owner's call, 2026-12-21) but breaks the decision-maker combo.
   await attempts(id.caller, 1, '2026-10-27T18:45:00Z', 'gatekeeper');
   await attempts(id.caller, 3, '2026-10-27T18:50:00Z', 'spoke_with_dm');
   await attempts(id.caller, 1, '2026-10-27T18:55:00Z', 'appointment_booked');
@@ -112,18 +112,18 @@ afterAll(() => {
 });
 
 describe('getGoalSnapshot', () => {
-  it('counts only owner conversations today, deduped, with streak, combo and bookings', async () => {
+  it('counts owner and gatekeeper conversations today, deduped, with streak, combo and bookings', async () => {
     const s = await stats.getGoalSnapshot(id.caller);
     expect(s.goal).toBe(100);
     expect(s.todayKey).toBe('2026-10-27');
-    expect(s.today).toBe(40);
+    expect(s.today).toBe(41);
     // Fri 23 and Mon 26 hit 100; today is in progress and does not break it.
     expect(s.streak).toBe(2);
     // The gatekeeper broke the run; 3 DM conversations then the booking → 4 in a row.
     expect(s.combo).toBe(4);
     expect(s.bookedToday).toBe(1);
     expect(s.week).toHaveLength(7);
-    expect(s.week.at(-1)).toMatchObject({ key: '2026-10-27', calls: 40, booked: 1 });
+    expect(s.week.at(-1)).toMatchObject({ key: '2026-10-27', calls: 41, booked: 1 });
     expect(s.week.find((d) => d.key === '2026-10-26')?.calls).toBe(100);
   });
 
@@ -138,14 +138,14 @@ describe('getGoalSnapshot', () => {
 describe('getCallStats', () => {
   it('reads past the 1000-row page and builds the charts', async () => {
     const s = await stats.getCallStats(id.caller);
-    expect(s.today).toBe(40);
+    expect(s.today).toBe(41);
     expect(s.bookingsAllTime).toBe(2); // the raw log keeps both saves
     const total = s.days.reduce((a, d) => a + d.calls, 0);
-    expect(total).toBe(100 + 100 + 1200 + 40);
+    expect(total).toBe(100 + 100 + 1200 + 41);
     // Monday-aligned: starts on a Monday three weeks back, ends today (Tue).
     expect(s.days[0].key).toBe('2026-10-05');
     expect(s.days.at(-1)!.key).toBe('2026-10-27');
-    expect(s.hourlyToday.reduce((a, b) => a + b, 0)).toBe(40);
+    expect(s.hourlyToday.reduce((a, b) => a + b, 0)).toBe(41);
     expect(s.bestDayKey).toBe('2026-10-20');
     // The funnel keeps every attempt (15 unanswered + 1 gatekeeper + 40 owner conversations) for the contact rate.
     expect(s.funnelToday.attempts).toBe(56);
@@ -160,7 +160,7 @@ describe('getTeamBoard', () => {
   it('ranks callers and setters by calls today, never contractors', async () => {
     const board = await stats.getTeamBoard();
     expect(board.map((r) => r.id)).toEqual([id.caller, id.setter, id.idle]);
-    expect(board[0]).toMatchObject({ today: 40, goal: 100, bookedWeek: 1 });
+    expect(board[0]).toMatchObject({ today: 41, goal: 100, bookedWeek: 1 });
     expect(board[1].today).toBe(12);
     expect(board[2].today).toBe(0);
   });
