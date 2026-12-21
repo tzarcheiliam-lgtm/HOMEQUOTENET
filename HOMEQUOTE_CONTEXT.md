@@ -236,7 +236,8 @@ must move together"):
    this way after callers saw ~15 s waits saving an outcome: a caller's count
    of ~4,000 prospects went from ~510 ms to ~5 ms. Who can see what did not
    change (production dry run: 145 tables × admin/caller/setter/contractor,
-   0 differences). Helpers that take a row column
+   0 differences). **Applied to production 2026-12-21**; checked after: 0 of
+   201 policies left bare, the caller count query ~18 ms. Helpers that take a row column
    (`prospect_assigned_to_me(prospect_id)`, `owns_assignment(...)`) stay
    per-row. A new migration that adds a policy should use the wrapped form;
    `tests/rls-cached-checks.test.ts` fails if any bare call is left.
