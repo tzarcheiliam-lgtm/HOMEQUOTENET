@@ -129,8 +129,9 @@ async function press(processName, names) {
 
 async function dial(number) {
   await run('open', [`facetime-audio://${number}`]);
-  // macOS asks "Click to Call" in a NotificationCenter banner (or a FaceTime sheet). Press its Call button for up to ~12 s.
-  const deadline = Date.now() + 12000;
+  // macOS asks "Click to Call" in a NotificationCenter banner (or a FaceTime sheet). Press its Call button for up to ~30 s
+  // (the banner can take a while when FaceTime was not running yet).
+  const deadline = Date.now() + 30000;
   await sleep(700);
   while (Date.now() < deadline) {
     if (await press('NotificationCenter', ['Call'])) return 'confirmed';
@@ -183,6 +184,12 @@ on run argv
           set out to my collectText(w, 0, out)
           set end of out to "<<WIN>>"
         end repeat
+        -- An active call may only show in the menu bar (FaceTime's own item or Control Center's).
+        repeat with mb in menu bars of process (procName as text)
+          set end of out to (procName as text)
+          set out to my collectText(mb, 0, out)
+          set end of out to "<<WIN>>"
+        end repeat
       end if
     end repeat
   end tell
@@ -192,10 +199,10 @@ end run`;
 
 async function callTimerShowing() {
   try {
-    const { stdout } = await run('osascript', ['-e', TEXT_SCRIPT, 'NotificationCenter', 'FaceTime'], { timeout: 8000 });
+    const { stdout } = await run('osascript', ['-e', TEXT_SCRIPT, 'NotificationCenter', 'FaceTime', 'ControlCenter'], { timeout: 8000 });
     // Only FaceTime's own banner/window (desktop widgets live in NotificationCenter too), and only a line that is
     // exactly a timer: "0:07" counts, a clock "11:34," or an event "10:00 AM" does not.
-    return stdout.split('<<WIN>>').some((win) => /FaceTime/.test(win) && /^\d{1,2}:\d{2}$/m.test(win));
+    return stdout.split('<<WIN>>').some((win) => /FaceTime|^\s*ControlCenter/.test(win) && /^\d{1,2}:\d{2}$/m.test(win));
   } catch { return false; }
 }
 
@@ -260,9 +267,8 @@ async function startCall(call) {
     await closeLineWindow(); // a window left over from a crash
     await openLineWindow(lineUrl(call.pass));
     await sleep(3000); // let the line join the room before the far end can pick up
-    log('line:', await lineStatus());
     const how = await dial(call.to);
-    log('dialed', `(${how})`); // stays "dialing" (Ringing… for the caller) until FaceTime shows the call timer
+    log('dialed', `(${how})`, '- line:', await lineStatus()); // stays "dialing" (Ringing… for the caller) until FaceTime shows the call timer
     current.watching = true;
   } catch (e) {
     log('could not place the call:', String(e.message ?? e).split('\n')[0]);
@@ -308,6 +314,8 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 }
 
 log('HomeQuote call bridge started', DRY ? '(dry run)' : '');
+// Keep FaceTime running in the background so its "Click to Call" prompt comes up quickly.
+await run('open', ['-g', '-a', 'FaceTime']).catch(() => null);
 for (;;) {
   try {
     const { call, hangups } = await api({ op: 'pull' });

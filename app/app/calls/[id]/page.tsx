@@ -116,7 +116,7 @@ export default async function ProspectPage({
           <>
             {/* Windows callers: the office Mac places the call on FaceTime Audio, they talk in the browser. */}
             {/* Admins only for now (Liam, 2026-12-21). */}
-            {me.role === 'admin' && <MacCallButton prospectId={p.id} className="max-lg:hidden" />}
+            {me.role === 'admin' && <MacCallButton prospectId={p.id} label={p.company_name} phoneLabel={fmtPhone(p.phone)} className="max-lg:hidden" />}
             <a href={tel} className={cn(buttonVariants({ size: 'lg' }), 'gap-2 max-lg:hidden')}>
               <Phone className="size-4" aria-hidden="true" />
               Call {fmtPhone(p.phone)}
