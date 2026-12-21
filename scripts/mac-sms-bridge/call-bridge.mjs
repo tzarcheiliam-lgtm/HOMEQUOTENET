@@ -63,6 +63,13 @@ async function currentDevice(type) {
 async function setDevice(type, name) {
   await run('SwitchAudioSource', ['-t', type, '-s', name]);
 }
+async function outputVolume() {
+  const { stdout } = await run('osascript', ['-e', 'output volume of (get volume settings)']);
+  return Number(stdout.trim());
+}
+async function setOutputVolume(v) {
+  await run('osascript', ['-e', `set volume output volume ${Math.max(0, Math.min(100, Math.round(v)))}`]);
+}
 
 // ---- FaceTime --------------------------------------------------------------------------------------------------
 // Presses the first button whose description or name is one of these names, in any window of a process. The names
@@ -242,11 +249,14 @@ function lineUrl(pass) {
 async function startCall(call) {
   log('call', call.id.slice(0, 8), 'to', call.to.slice(-4));
   if (DRY) { await api({ op: 'status', id: call.id, status: 'failed', error: 'Bridge is in dry-run mode.' }); return; }
-  const saved = { output: await currentDevice('output'), input: await currentDevice('input') };
+  const saved = { output: await currentDevice('output'), input: await currentDevice('input'), volume: null };
   current = { id: call.id, saved, answered: false, misses: 0, watching: false };
   try {
     await setDevice('output', OUT_DEVICE);
     await setDevice('input', IN_DEVICE);
+    // FaceTime plays into the cable at the output volume of that device: full, so the caller hears the far end.
+    saved.volume = await outputVolume().catch(() => null);
+    await setOutputVolume(100).catch(() => null);
     await closeLineWindow(); // a window left over from a crash
     await openLineWindow(lineUrl(call.pass));
     await sleep(3000); // let the line join the room before the far end can pick up
@@ -285,6 +295,7 @@ async function finishCall(status = 'ended', error = null) {
   log('line at end:', await lineStatus());
   await endFaceTimeCall().catch(() => null);
   await closeLineWindow();
+  if (saved.volume != null) await setOutputVolume(saved.volume).catch(() => null);
   await setDevice('output', saved.output).catch(() => null);
   await setDevice('input', saved.input).catch(() => null);
   await api({ op: 'status', id, status, error }).catch(() => null);
