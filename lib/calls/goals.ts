@@ -13,7 +13,7 @@ import { CONVERSATION_OUTCOMES, DM_REACHED_OUTCOMES } from './constants';
  * except the pace projection, which says so.
  */
 
-/** Owner conversations a day. Owner's call (2026-12-21): 100, set back by migration 0081 after 0080 briefly made it 15. */
+/** Conversations (owner or gatekeeper) a day. Owner's call (2026-12-21): 100, set back by migration 0081 after 0080 briefly made it 15. */
 export const DEFAULT_DAILY_GOAL = 100;
 export const MIN_DAILY_GOAL = 1;
 export const MAX_DAILY_GOAL = 1000;
@@ -48,15 +48,20 @@ export function countsAsConversation(e: Pick<CallEvent, 'outcome' | 'unanswered'
 }
 
 /**
- * What moves the daily goal, streak, bests and team board: a conversation
- * with the decision maker (DM_REACHED_OUTCOMES: spoke with DM, callback,
- * interested, follow-up, booked, not interested). Gatekeepers, do-not-calls,
- * no-answers and voicemails are still logged, but they don't count, so racing
- * through dials can't fill the ring. A setter's homeowner contact counts when
- * someone answered: the homeowner is the decision maker.
+ * Outcomes that move the daily goal: a conversation with the decision maker
+ * (DM_REACHED_OUTCOMES: spoke with DM, callback, interested, follow-up,
+ * booked, not interested) or with a gatekeeper (owner's call, 2026-12-21).
+ * Do-not-calls, no-answers, voicemails and wrong numbers are still logged but
+ * don't count. The combo and the DM rate stay decision-maker only.
+ */
+export const GOAL_OUTCOMES: readonly ProspectDisposition[] = [...DM_REACHED_OUTCOMES, 'gatekeeper'];
+
+/**
+ * What moves the daily goal, streak, bests and team board: a GOAL_OUTCOMES
+ * conversation. A setter's homeowner contact counts when someone answered.
  */
 export function countsTowardGoal(e: Pick<CallEvent, 'outcome' | 'unanswered'>): boolean {
-  if (e.outcome) return DM_REACHED_OUTCOMES.includes(e.outcome);
+  if (e.outcome) return GOAL_OUTCOMES.includes(e.outcome);
   return !e.unanswered;
 }
 
@@ -196,12 +201,12 @@ export function milestoneCrossed(prev: number, next: number, goal: number): numb
 }
 
 export function milestoneMessage(m: number, goal: number): string {
-  if (m >= goal) return `Goal hit — ${goal} owner conversations! 🏆`;
+  if (m >= goal) return `Goal hit — ${goal} conversations! 🏆`;
   const f = m / goal;
-  if (f >= 0.75) return `${m} owner conversations — the home stretch 🚀`;
-  if (f >= 0.5) return `Halfway there — ${m} owner conversations 🔥`;
-  if (f >= 0.25) return `${m} owner conversations — you're rolling ⚡`;
-  return `${m} owner conversations — warmed up 💪`;
+  if (f >= 0.75) return `${m} conversations — the home stretch 🚀`;
+  if (f >= 0.5) return `Halfway there — ${m} conversations 🔥`;
+  if (f >= 0.25) return `${m} conversations — you're rolling ⚡`;
+  return `${m} conversations — warmed up 💪`;
 }
 
 /** 0 just started · 1 rolling · 2 hot · 3 goal hit (gold). */
@@ -479,11 +484,11 @@ export function badgesFor(input: {
   const dmTotal = input.events.filter((e) => e.outcome && DM_REACHED_OUTCOMES.includes(e.outcome)).length;
 
   return [
-    { id: 'first-goal', emoji: '🎯', label: 'First goal day', description: `Hit ${input.goal} owner conversations in one day`, earned: best >= input.goal },
+    { id: 'first-goal', emoji: '🎯', label: 'First goal day', description: `Hit ${input.goal} conversations in one day`, earned: best >= input.goal },
     { id: 'streak-3', emoji: '🔥', label: 'Heater', description: '3-day goal streak', earned: streak >= 3 },
     { id: 'streak-5', emoji: '🌋', label: 'Full week', description: '5-day goal streak', earned: streak >= 5 },
-    { id: 'early-bird', emoji: '🌅', label: 'Early bird', description: '5 owner conversations before 10 AM', earned: maxDay(early).value >= 5 },
-    { id: 'marathon', emoji: '🏃', label: 'Marathon', description: '25 owner conversations in one day', earned: best >= 25 },
+    { id: 'early-bird', emoji: '🌅', label: 'Early bird', description: '5 conversations before 10 AM', earned: maxDay(early).value >= 5 },
+    { id: 'marathon', emoji: '🏃', label: 'Marathon', description: '25 conversations in one day', earned: best >= 25 },
     { id: 'talker', emoji: '🗣️', label: 'Conversation starter', description: '100 decision-maker conversations', earned: dmTotal >= 100 },
     { id: 'first-booking', emoji: '💰', label: 'First booking', description: 'Book a sales appointment', earned: input.bookingsAllTime >= 1 },
     { id: 'closer', emoji: '🤝', label: 'Closer', description: '10 appointments booked', earned: input.bookingsAllTime >= 10 },

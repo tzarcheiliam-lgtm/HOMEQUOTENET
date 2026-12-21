@@ -239,12 +239,12 @@ describe('one-tap outcomes', () => {
   });
 });
 
-describe('only owner conversations count toward the goal', () => {
-  it('counts a decision-maker conversation, never a gatekeeper or a do-not-call', async () => {
+describe('owner and gatekeeper conversations count toward the goal', () => {
+  it('counts a decision-maker or gatekeeper conversation, never a do-not-call', async () => {
     const { countsTowardGoal, DEFAULT_DAILY_GOAL } = await import('@/lib/calls/goals');
-    for (const o of ['spoke_with_dm', 'callback_requested', 'interested', 'follow_up_required', 'appointment_booked', 'not_interested'] as const)
+    for (const o of ['spoke_with_dm', 'callback_requested', 'interested', 'follow_up_required', 'appointment_booked', 'not_interested', 'gatekeeper'] as const)
       expect(countsTowardGoal({ outcome: o })).toBe(true);
-    for (const o of ['gatekeeper', 'do_not_call', 'no_answer', 'left_voicemail', 'wrong_number', 'duplicate', 'new', 'calling'] as const)
+    for (const o of ['do_not_call', 'no_answer', 'left_voicemail', 'wrong_number', 'duplicate', 'new', 'calling'] as const)
       expect(countsTowardGoal({ outcome: o })).toBe(false);
     // A setter's homeowner contact: the homeowner is the decision maker.
     expect(countsTowardGoal({ outcome: null })).toBe(true);
