@@ -64,22 +64,49 @@ async function setDevice(type, name) {
 }
 
 // ---- FaceTime --------------------------------------------------------------------------------------------------
-// Presses the first button with one of these names in any window of a process. The names are passed as arguments.
+// Presses the first button whose description or name is one of these names, in any window of a process. The names
+// are passed as arguments. On macOS 15 the "Click to Call" prompt is a NotificationCenter banner whose Call button sits
+// ~12 levels deep, below what "entire contents" returns, so this walks UI elements itself and uses AXPress.
 const PRESS_SCRIPT = `
+on findButton(el, names, depth)
+  if depth > 16 then return missing value
+  tell application "System Events"
+    set kids to {}
+    try
+      set kids to UI elements of el
+    end try
+    repeat with k in kids
+      try
+        if (role of k) is "AXButton" then
+          set d to ""
+          try
+            set d to (description of k) as text
+          end try
+          set n to ""
+          try
+            set n to (name of k) as text
+          end try
+          if d is in names or n is in names then return k
+        end if
+      end try
+      set hit to my findButton(k, names, depth + 1)
+      if hit is not missing value then return hit
+    end repeat
+  end tell
+  return missing value
+end findButton
+
 on run argv
   set procName to item 1 of argv
   set names to rest of argv
   tell application "System Events"
     if not (exists process procName) then return "no-process"
     repeat with w in windows of process procName
-      repeat with el in (entire contents of w)
-        try
-          if class of el is button and (name of el is in names or description of el is in names) then
-            click el
-            return "pressed"
-          end if
-        end try
-      end repeat
+      set b to my findButton(w, names, 0)
+      if b is not missing value then
+        perform action "AXPress" of b
+        return "pressed"
+      end if
     end repeat
   end tell
   return "not-found"
@@ -94,16 +121,19 @@ async function press(processName, names) {
 
 async function dial(number) {
   await run('open', [`facetime-audio://${number}`]);
-  // macOS asks "Call <number>?" in a notification (or a FaceTime sheet). Press its Call button for up to ~6 s.
-  for (let i = 0; i < 12; i++) {
-    await sleep(500);
-    if (await press('NotificationCenter', ['Call', 'FaceTime Audio'])) return 'confirmed';
+  // macOS asks "Click to Call" in a NotificationCenter banner (or a FaceTime sheet). Press its Call button for up to ~12 s.
+  const deadline = Date.now() + 12000;
+  await sleep(700);
+  while (Date.now() < deadline) {
+    if (await press('NotificationCenter', ['Call'])) return 'confirmed';
     if (await press('FaceTime', ['Call', 'FaceTime Audio'])) return 'confirmed';
+    await sleep(300);
   }
   return 'no-prompt'; // Already allowed, or the prompt looked different: the call may still be going out.
 }
 
 async function endFaceTimeCall() {
+  if (await press('NotificationCenter', ['End', 'End Call', 'Leave'])) return;
   if (await press('FaceTime', ['End', 'End Call', 'Leave', 'Leave Call'])) return;
   if (await press('ControlCenter', ['End', 'End Call', 'Leave'])) return;
   // Last resort: quitting FaceTime ends its calls.
