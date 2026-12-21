@@ -153,6 +153,7 @@ auth callback route handler).
 - `/app/pitch` (admin/caller/setter) — the live sales presentation for contractor calls; `?view=presenter` = speaker-notes window (§49)
 - `/app/meet/[kind]/[id]` (`kind` = `sales` | `appt`) — host side of a HomeQuote video room; anyone who can see the meeting (RLS) may host (§48)
 - `/meet/[token]` (public) — guest side of a HomeQuote video room; the signed link is the credential (§48)
+- `/meet/mac-line` (public, no data) — the office Mac's "phone line" page for Call via Mac; the LiveKit pass rides in the URL fragment (§Call via Mac)
 - `/app/availability` (contractor owner/staff, admin; setters via `?contractor=` from a contractor page) — availability + calendar connections (§24)
 - `/app/growth`, `/app/growth/[service]` — Growth Tools catalog (contractor)
 - `/app/sales`, `/app/billing`, `/app/analytics` (admin)
@@ -171,6 +172,7 @@ auth callback route handler).
 
 ### API (`app/api/**`, route handlers, not Server Actions)
 - `POST /api/calls/refresh` — triggers a Refresh Prospects run (Google Maps and/or Yelp; body `sources` optional)
+- `GET|POST /api/calls/mac`, `GET|DELETE /api/calls/mac/[id]` (admin/caller/setter) — Call via Mac: queue a FaceTime Audio call on the office Mac, follow it, hang up; `POST /api/calls/mac-bridge` (SMS bridge token) — the Mac's pull/status endpoint (§Call via Mac)
 - `GET/POST /api/funnels/[slug]/session`, `POST /api/funnels/[slug]/booking` —
   funnel session state + booking confirmation callback
 - `POST /api/funnels/deliver` — cron-style delivery worker for funnel-captured
@@ -1745,3 +1747,18 @@ Audit (claude-seo method; the plugin itself is not installed in the repo) found:
 - **Protection**: the unguessable path segment must equal env `CALLER_STATS_FEED_TOKEN` (constant-time compare, ≥ 24 chars); otherwise 404. Middleware skips the session for `/api/calls/stats-feed/`. Anyone with the URL can read the counts (no personal data). Rotate by changing the env var and redeploying.
 - **Definitions** (America/Los_Angeles days; week = Monday 00:00 LA → now): calls = `prospect_call_attempts` rows (any outcome), re-saves on the same prospect within 60 s counted once (`dedupeEvents`); connects = attempts whose outcome means a person answered (`countsAsConversation`: gatekeeper, spoke with DM, callback, interested, follow-up, booked, not interested, do not call); appointments = `prospect_sales_appointments` with `partner_id` = the caller, by `created_at` (booking day), regardless of later status. Self-booked meetings (no partner) and setters' homeowner `lead_activities` are excluded. Goal = the most common `daily_call_goal` among active callers/setters (note: the in-app ring counts conversations against that goal, the feed reports dials).
 - Callers listed: anyone who called or booked this week plus active callers/setters (admins only if they called), sorted by callsToday desc, then callsWeek; first name only (never an email). `Cache-Control: public, max-age=60, s-maxage=60`.
+
+## Call via Mac — FaceTime Audio for callers on Windows (migration 0080, 2026-12-21, NOT yet applied/deployed)
+Callers are on Windows, so FaceTime can't run on their machines. **Call via Mac** (button beside Call on
+`/app/calls/[id]`, desktop only) queues a call in `mac_calls` (service role only, RLS on, no policies; a partial
+unique index allows ONE active call: queued/dialing/live/ending). The caller's browser joins LiveKit room
+`maccall-<id>` (audio only). `scripts/mac-sms-bridge/call-bridge.mjs` on the office Mac (same HQN_URL +
+SMS_BRIDGE_TOKEN as the text bridge) claims it, switches the Mac's sound output/input to BlackHole 2ch/16ch
+(SwitchAudioSource), opens `/meet/mac-line` in its own Chrome profile as the "phone line" participant, opens
+`facetime-audio://<E.164>` and presses Call on macOS's confirmation (System Events, needs Accessibility).
+Hang up: caller's Hang up / leaving the page (DELETE, keepalive) / LiveKit `participant_left` for a `caller-*`
+identity in the video webhook → status `ending` → the Mac ends FaceTime and restores sound devices. Timeouts:
+queued 45 s, ending 30 s, any call 60 min. Do-not-call prospects are refused. Code: `lib/calls/mac-line{,.server}.ts`,
+`components/calls/mac-call-button.tsx`, tests `tests/mac-line.test.ts`. Limits: FaceTime Audio reaches iPhone
+users only (others fall back to a Continuity cell call from the paired iPhone); every call shows the owner's
+Apple ID; the bridge can't tell when the far end hangs up. Setup steps: `scripts/mac-sms-bridge/README.md`.
