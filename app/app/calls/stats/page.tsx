@@ -86,7 +86,7 @@ export default async function CallStatsPage({
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <KpiCard label="Calls today" value={`${stats.today} / ${stats.goal}`} sub={stats.today >= stats.goal ? 'Goal hit 🎯' : `${stats.goal - stats.today} to go`} icon={PhoneOutgoing} />
+        <KpiCard label="Owner conversations today" value={`${stats.today} / ${stats.goal}`} sub={stats.today >= stats.goal ? 'Goal hit 🎯' : `${stats.goal - stats.today} to go`} icon={PhoneOutgoing} />
         <KpiCard label="Goal streak" value={`${stats.streak} ${stats.streak === 1 ? 'day' : 'days'}`} sub="Workdays in a row at goal" icon={Flame} />
         <KpiCard label="Best day" value={best?.value ?? 0} sub={best?.dayKey ? shortDay(best.dayKey) ?? undefined : 'Not set yet'} icon={Trophy} />
         <KpiCard label="Booked, all time" value={stats.bookingsAllTime} sub="Sales appointments" icon={CalendarCheck} accent={stats.bookingsAllTime > 0 ? 'money' : undefined} />
@@ -116,7 +116,7 @@ export default async function CallStatsPage({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Goal days</CardTitle>
-            <CardDescription>Gold means {stats.goal}+ calls.</CardDescription>
+            <CardDescription>Gold means {stats.goal}+ owner conversations.</CardDescription>
           </CardHeader>
           <CardContent>
             <GoalHeatmap days={stats.days} goal={stats.goal} todayKey={stats.todayKey} />
@@ -217,7 +217,7 @@ export default async function CallStatsPage({
                 <CardDescription>
                   {isAdmin
                     ? `Set each person's daily goal here. The leaderboard is ${leaderboard ? 'visible to' : 'hidden from'} callers and setters.`
-                    : 'Calls logged today, most first.'}
+                    : 'Owner conversations today, most first.'}
                 </CardDescription>
               </div>
               {isAdmin ? (

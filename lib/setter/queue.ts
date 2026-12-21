@@ -5,6 +5,7 @@
  */
 
 export type QueueKind =
+  | 'result' //   a past meeting of theirs still marked scheduled — say whether it happened
   | 'confirm' //   a booked meeting soon that is not confirmed — protects a pending sale
   | 'callback' //  a promised callback that is due
   | 'hot' //       an interested / follow-up prospect whose follow-up is due
@@ -25,9 +26,10 @@ export interface QueueItem {
   phone?: string | null;
 }
 
-const ORDER: QueueKind[] = ['confirm', 'callback', 'hot', 'emailed', 'rescue', 'slipped', 'homeowner', 'fresh'];
+const ORDER: QueueKind[] = ['result', 'confirm', 'callback', 'hot', 'emailed', 'rescue', 'slipped', 'homeowner', 'fresh'];
 
 export const QUEUE_LABELS: Record<QueueKind, { tag: string; tone: 'red' | 'amber' | 'blue' | 'slate' }> = {
+  result: { tag: 'Log result', tone: 'red' },
   confirm: { tag: 'Confirm', tone: 'red' },
   callback: { tag: 'Callback due', tone: 'amber' },
   hot: { tag: 'Hot', tone: 'amber' },

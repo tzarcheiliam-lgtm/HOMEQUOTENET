@@ -7,7 +7,7 @@ import { ACTIVE_STATUSES, ENDING_TIMEOUT_MS, MAX_CALL_MS, QUEUE_TIMEOUT_MS, canM
 export * from './mac-line';
 
 /**
- * "Call via Mac" (§7, migration 0080): a caller on Windows asks the owner's Mac to place a
+ * "Call via Mac" (§7, migration 0081): a caller on Windows asks the owner's Mac to place a
  * FaceTime Audio call. The Mac bridge claims the request, dials, and joins the call's LiveKit
  * room as the "phone line"; the caller talks in the same room from their browser. One call at
  * a time (unique index on active rows).

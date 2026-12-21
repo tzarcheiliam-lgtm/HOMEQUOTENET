@@ -80,14 +80,14 @@ export function GoalHud({ variant = 'calls' }: { variant?: 'calls' | 'leads' }) 
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold lg:text-base">
             <span className="tabular-nums">
-              {g.count} / {g.goal} calls today
+              {g.count} / {g.goal} owner conversations today
             </span>
             <span className="hidden flex-wrap gap-1.5 sm:inline-flex">{chips}</span>
           </p>
           <p className="truncate text-xs text-muted-foreground lg:text-sm" aria-live="polite">
             {g.power ? (
               <span className="font-medium text-foreground">
-                Power hour · {sessionCalls} {sessionCalls === 1 ? 'call' : 'calls'} · {clock(now - g.power.startedAt)}
+                Power hour · {sessionCalls} {sessionCalls === 1 ? 'conversation' : 'conversations'} · {clock(now - g.power.startedAt)}
                 <span className="text-muted-foreground"> · </span>
               </span>
             ) : null}

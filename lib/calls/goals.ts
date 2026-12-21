@@ -2,8 +2,10 @@ import type { ProspectDisposition } from '@/lib/types';
 import { CONVERSATION_OUTCOMES, DM_REACHED_OUTCOMES } from './constants';
 
 /**
- * The daily call goal, defined once: what counts as a call, pace, streaks,
- * milestones, personal bests and badges. Pure functions only — the data layer
+ * The daily call goal, defined once: what counts toward it, pace, streaks,
+ * milestones, personal bests and badges. Since 2026-12-21 the goal counts
+ * conversations with a decision maker (owner), not every pickup: a
+ * gatekeeper or a do-not-call no longer moves the ring. Pure functions only — the data layer
  * (lib/data/call-stats.ts) feeds them rows, the HUD and stats page render the
  * result, and the tests pin the arithmetic.
  *
@@ -11,7 +13,8 @@ import { CONVERSATION_OUTCOMES, DM_REACHED_OUTCOMES } from './constants';
  * except the pace projection, which says so.
  */
 
-export const DEFAULT_DAILY_GOAL = 100;
+/** Owner conversations a day. Was 100 when every pickup counted (migration 0080 moved untouched goals). */
+export const DEFAULT_DAILY_GOAL = 15;
 export const MIN_DAILY_GOAL = 1;
 export const MAX_DAILY_GOAL = 1000;
 export const CALL_TZ = 'America/Los_Angeles';
@@ -35,12 +38,25 @@ export interface CallEvent {
 }
 
 /**
- * Only conversations count on the board. A no-answer or voicemail is still
- * logged (the log is the record, and the contact rate needs every attempt),
- * but it does not move the daily goal, streak, bests or team board.
+ * Someone picked up and talked (gatekeepers and do-not-calls included). Used
+ * for "connects" in the phone-widget feed; the daily goal uses the narrower
+ * countsTowardGoal below.
  */
 export function countsAsConversation(e: Pick<CallEvent, 'outcome' | 'unanswered'>): boolean {
   if (e.outcome) return CONVERSATION_OUTCOMES.includes(e.outcome);
+  return !e.unanswered;
+}
+
+/**
+ * What moves the daily goal, streak, bests and team board: a conversation
+ * with the decision maker (DM_REACHED_OUTCOMES: spoke with DM, callback,
+ * interested, follow-up, booked, not interested). Gatekeepers, do-not-calls,
+ * no-answers and voicemails are still logged, but they don't count, so racing
+ * through dials can't fill the ring. A setter's homeowner contact counts when
+ * someone answered: the homeowner is the decision maker.
+ */
+export function countsTowardGoal(e: Pick<CallEvent, 'outcome' | 'unanswered'>): boolean {
+  if (e.outcome) return DM_REACHED_OUTCOMES.includes(e.outcome);
   return !e.unanswered;
 }
 
@@ -180,12 +196,12 @@ export function milestoneCrossed(prev: number, next: number, goal: number): numb
 }
 
 export function milestoneMessage(m: number, goal: number): string {
-  if (m >= goal) return `Goal hit — ${goal} calls! 🏆`;
+  if (m >= goal) return `Goal hit — ${goal} owner conversations! 🏆`;
   const f = m / goal;
-  if (f >= 0.75) return `${m} calls — the home stretch 🚀`;
-  if (f >= 0.5) return `Halfway there — ${m} calls 🔥`;
-  if (f >= 0.25) return `${m} calls — you're rolling ⚡`;
-  return `${m} calls — warmed up 💪`;
+  if (f >= 0.75) return `${m} owner conversations — the home stretch 🚀`;
+  if (f >= 0.5) return `Halfway there — ${m} owner conversations 🔥`;
+  if (f >= 0.25) return `${m} owner conversations — you're rolling ⚡`;
+  return `${m} owner conversations — warmed up 💪`;
 }
 
 /** 0 just started · 1 rolling · 2 hot · 3 goal hit (gold). */
@@ -203,9 +219,9 @@ export function tierFor(count: number, goal: number): GoalTier {
 export interface Pace {
   /** before / during / after the 8–5 calling day. */
   phase: 'before' | 'during' | 'after';
-  /** Calls by 17:00 at today's rate so far; null before the day starts. */
+  /** Counted conversations by 17:00 at today's rate so far; null before the day starts. */
   projected: number | null;
-  /** Calls per hour still needed to reach the goal; 0 once it is reached. */
+  /** Counted conversations per hour still needed to reach the goal; 0 once it is reached. */
   perHourNeeded: number;
   onPace: boolean;
 }
@@ -237,7 +253,7 @@ export function paceFor(count: number, goal: number, now: Date, timeZone = CALL_
 }
 
 export function paceMessage(p: Pace, count: number, goal: number): string {
-  if (count >= goal) return count > goal ? `+${count - goal} bonus calls` : 'Goal hit for today';
+  if (count >= goal) return count > goal ? `+${count - goal} bonus conversations` : 'Goal hit for today';
   if (p.phase === 'before') return `Day starts at 8 AM · ${p.perHourNeeded}/hr gets you there`;
   if (p.phase === 'after') return `${goal - count} short today — tomorrow's a new board`;
   if (p.onPace) return `On pace for ${p.projected} by 5 PM`;
@@ -295,7 +311,10 @@ export function comboCount(events: Pick<CallEvent, 'outcome'>[]): number {
 
 export const COMBO_THRESHOLD = 3;
 
-/** Shortest time (ms) any day took to log `n` calls in a row, or null. */
+/** The "fastest N" personal best, in counted conversations. */
+export const FASTEST_RUN = 10;
+
+/** Shortest time (ms) any day took to log `n` counted conversations in a row, or null. */
 export function fastestRun(
   events: Pick<CallEvent, 'at'>[],
   n: number,
@@ -322,6 +341,7 @@ export function fastestRun(
 }
 
 export interface PersonalBest {
+  /** 'fastest25' keeps its id from when it measured 25 calls; it now measures FASTEST_RUN. */
   id: 'calls' | 'dms' | 'streak' | 'fastest25' | 'bookings';
   label: string;
   value: number | null;
@@ -393,16 +413,16 @@ export function personalBests(
 
   const streakNow = currentStreak(calls, goal, todayKey);
   const streakBest = longestStreak(calls, goal, todayKey);
-  const fastToday = fastestRun(events, 25, timeZone, todayKey);
+  const fastToday = fastestRun(events, FASTEST_RUN, timeZone, todayKey);
   const fastBefore = fastestRun(
     events.filter((e) => dayKey(e.at, timeZone) !== todayKey),
-    25,
+    FASTEST_RUN,
     timeZone
   );
   const fastest = fastToday !== null && (fastBefore === null || fastToday < fastBefore) ? fastToday : fastBefore;
 
   return [
-    record('calls', 'Most calls in a day', calls),
+    record('calls', 'Most conversations in a day', calls),
     record('dms', 'Most decision-makers in a day', dms),
     record('bookings', 'Most bookings in a day', books),
     {
@@ -417,7 +437,7 @@ export function personalBests(
     },
     {
       id: 'fastest25',
-      label: 'Fastest 25 calls',
+      label: `Fastest ${FASTEST_RUN} conversations`,
       value: fastest,
       display: formatDuration(fastest),
       dayKey: null,
@@ -459,11 +479,11 @@ export function badgesFor(input: {
   const dmTotal = input.events.filter((e) => e.outcome && DM_REACHED_OUTCOMES.includes(e.outcome)).length;
 
   return [
-    { id: 'first-goal', emoji: '🎯', label: 'First goal day', description: `Hit ${input.goal} calls in one day`, earned: best >= input.goal },
+    { id: 'first-goal', emoji: '🎯', label: 'First goal day', description: `Hit ${input.goal} owner conversations in one day`, earned: best >= input.goal },
     { id: 'streak-3', emoji: '🔥', label: 'Heater', description: '3-day goal streak', earned: streak >= 3 },
     { id: 'streak-5', emoji: '🌋', label: 'Full week', description: '5-day goal streak', earned: streak >= 5 },
-    { id: 'early-bird', emoji: '🌅', label: 'Early bird', description: '25 calls before 10 AM', earned: maxDay(early).value >= 25 },
-    { id: 'marathon', emoji: '🏃', label: 'Marathon', description: '150 calls in one day', earned: best >= 150 },
+    { id: 'early-bird', emoji: '🌅', label: 'Early bird', description: '5 owner conversations before 10 AM', earned: maxDay(early).value >= 5 },
+    { id: 'marathon', emoji: '🏃', label: 'Marathon', description: '25 owner conversations in one day', earned: best >= 25 },
     { id: 'talker', emoji: '🗣️', label: 'Conversation starter', description: '100 decision-maker conversations', earned: dmTotal >= 100 },
     { id: 'first-booking', emoji: '💰', label: 'First booking', description: 'Book a sales appointment', earned: input.bookingsAllTime >= 1 },
     { id: 'closer', emoji: '🤝', label: 'Closer', description: '10 appointments booked', earned: input.bookingsAllTime >= 10 },

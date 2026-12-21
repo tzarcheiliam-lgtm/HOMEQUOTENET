@@ -25,7 +25,7 @@ let db: PGlite;
 let stats: typeof import('@/lib/data/call-stats');
 
 /** Inserts `n` attempts for `caller` on distinct prospects, `stepSec` apart, ending at `endIso`. */
-async function attempts(caller: string, n: number, endIso: string, outcome = 'gatekeeper', stepSec = 120) {
+async function attempts(caller: string, n: number, endIso: string, outcome = 'not_interested', stepSec = 120) {
   await db.query(
     `with p as (
        insert into public.contractor_prospects (company_name)
@@ -64,13 +64,15 @@ beforeAll(async () => {
   }
   await db.query('update public.profiles set daily_call_goal = 100 where id = $1', [id.caller]);
 
-  // Caller: 100 calls on Fri 23 and Mon 26 (a streak across the weekend),
+  // Caller (owner conversations unless named): 100 on Fri 23 and Mon 26 (a streak across the weekend),
   // 1200 calls over earlier days to force pagination, and today 40 calls
   // ending 11:55 (+1 duplicate log, +3 DM conversations, +1 booking).
   await attempts(id.caller, 100, '2026-10-23T23:00:00Z');
   await attempts(id.caller, 100, '2026-10-26T23:00:00Z');
-  await attempts(id.caller, 1200, '2026-10-20T23:30:00Z', 'gatekeeper', 30);
+  await attempts(id.caller, 1200, '2026-10-20T23:30:00Z', 'not_interested', 30);
   await attempts(id.caller, 36, '2026-10-27T18:40:00Z');
+  // A gatekeeper is logged but is not an owner conversation: it doesn't count (0080) and it breaks the combo.
+  await attempts(id.caller, 1, '2026-10-27T18:45:00Z', 'gatekeeper');
   await attempts(id.caller, 3, '2026-10-27T18:50:00Z', 'spoke_with_dm');
   await attempts(id.caller, 1, '2026-10-27T18:55:00Z', 'appointment_booked');
   // No-answers and voicemails are logged but never count on the board.
@@ -110,14 +112,14 @@ afterAll(() => {
 });
 
 describe('getGoalSnapshot', () => {
-  it('counts only conversations today, deduped, with streak, combo and bookings', async () => {
+  it('counts only owner conversations today, deduped, with streak, combo and bookings', async () => {
     const s = await stats.getGoalSnapshot(id.caller);
     expect(s.goal).toBe(100);
     expect(s.todayKey).toBe('2026-10-27');
     expect(s.today).toBe(40);
     // Fri 23 and Mon 26 hit 100; today is in progress and does not break it.
     expect(s.streak).toBe(2);
-    // The booking ended a run of 3 DM conversations → 4 in a row.
+    // The gatekeeper broke the run; 3 DM conversations then the booking → 4 in a row.
     expect(s.combo).toBe(4);
     expect(s.bookedToday).toBe(1);
     expect(s.week).toHaveLength(7);
@@ -128,7 +130,8 @@ describe('getGoalSnapshot', () => {
   it('counts homeowner conversations for setters, not notes or no-answers', async () => {
     const s = await stats.getGoalSnapshot(id.setter);
     expect(s.today).toBe(12);
-    expect(s.goal).toBe(100);
+    // Never set by an admin: the 0080 default.
+    expect(s.goal).toBe(15);
   });
 });
 
@@ -144,9 +147,9 @@ describe('getCallStats', () => {
     expect(s.days.at(-1)!.key).toBe('2026-10-27');
     expect(s.hourlyToday.reduce((a, b) => a + b, 0)).toBe(40);
     expect(s.bestDayKey).toBe('2026-10-20');
-    // The funnel keeps every attempt (15 unanswered + 40 conversations) for the contact rate.
-    expect(s.funnelToday.attempts).toBe(55);
-    expect(s.funnelToday.dmConversations).toBe(4);
+    // The funnel keeps every attempt (15 unanswered + 1 gatekeeper + 40 owner conversations) for the contact rate.
+    expect(s.funnelToday.attempts).toBe(56);
+    expect(s.funnelToday.dmConversations).toBe(40);
     expect(s.bests.find((b) => b.id === 'calls')?.value).toBe(1200);
     expect(s.badges.find((b) => b.id === 'first-goal')?.earned).toBe(true);
     expect(s.badges.find((b) => b.id === 'first-booking')?.earned).toBe(true);

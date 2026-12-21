@@ -47,12 +47,12 @@ beforeAll(async () => {
 }, 120000);
 
 describe('0060 daily call goals', () => {
-  it('defaults every profile to 100 and rejects out-of-range goals', async () => {
+  it('defaults every profile to 15 (0080) and rejects out-of-range goals', async () => {
     const { rows } = await db.query<{ daily_call_goal: number }>(
       'select daily_call_goal from public.profiles where id = $1',
       [id.caller]
     );
-    expect(rows[0].daily_call_goal).toBe(100);
+    expect(rows[0].daily_call_goal).toBe(15);
     await expect(
       db.query('update public.profiles set daily_call_goal = 0 where id = $1', [id.caller])
     ).rejects.toThrow(/daily_call_goal_range/);

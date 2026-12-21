@@ -9,7 +9,7 @@ import {
   badgesFor,
   clampGoal,
   comboCount,
-  countsAsConversation,
+  countsTowardGoal,
   countByDay,
   countByHour,
   currentStreak,
@@ -122,7 +122,7 @@ async function loadEvents(
   // conversation with the same prospect still counts the conversation.
   const byUser = new Map<string, UserEvents>();
   for (const [uid, list] of raw)
-    byUser.set(uid, { all: dedupeEvents(list), counted: dedupeEvents(list.filter(countsAsConversation)) });
+    byUser.set(uid, { all: dedupeEvents(list), counted: dedupeEvents(list.filter(countsTowardGoal)) });
   return byUser;
 }
 
