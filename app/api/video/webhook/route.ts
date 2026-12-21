@@ -1,3 +1,5 @@
+import { hangUp } from '@/lib/calls/mac-line.server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import { WebhookReceiver } from 'livekit-server-sdk';
 import { livekitConfig } from '@/lib/video/livekit.server';
@@ -24,6 +26,13 @@ export async function POST(request: Request) {
     ev = await new WebhookReceiver(cfg.apiKey, cfg.apiSecret).receive(body, auth);
   } catch {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
+  // "Call via Mac" (§7): the caller left the audio room (closed the tab, lost connection) → ask the Mac to hang up.
+  if (ev.room?.name?.startsWith('maccall-')) {
+    if (ev.event === 'participant_left' && ev.participant?.identity?.startsWith('caller-')) {
+      await hangUp(createAdminClient(), ev.room.name.slice('maccall-'.length)).catch(() => null);
+    }
+    return NextResponse.json({ handled: true, event: ev.event });
   }
   // Phase 3 (§51): consent checks and recording / transcript processing. No-op while transcripts are off; never throws.
   const transcripts = onVideoRoomEvent(ev);

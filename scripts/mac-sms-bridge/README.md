@@ -46,3 +46,22 @@ Logs: `/tmp/homequote-sms-bridge.log`.
 - Texts go out only 8am–9pm in the lead's time zone (changeable), at most the daily limit, a few seconds apart.
 - Anyone who replies STOP is never texted again. The AI never quotes prices, never sends links, and hands off to a person on anything unusual.
 - The bridge only ever replies to people the app texted first.
+
+## Call via Mac (FaceTime Audio for callers on Windows)
+
+`call-bridge.mjs` lets a caller click **Call via Mac** on a prospect in `/app/calls`. This Mac places the
+call as FaceTime Audio, and the caller hears and talks in their browser (a LiveKit audio room). Only one
+call at a time. FaceTime Audio only reaches iPhone users; other numbers fall back to a normal cell call
+through the paired iPhone (Continuity), which shows that iPhone's number.
+
+Set up once:
+
+1. `brew install blackhole-2ch blackhole-16ch switchaudio-osx` (virtual audio cables and a tool to switch the Mac's sound devices). Install Google Chrome if it isn't there.
+2. FaceTime > Video > Microphone > **Use System Setting** (the bridge points the system input at BlackHole 16ch during a call).
+3. System Settings > Privacy & Security > **Accessibility**: allow Terminal (or node) so the bridge can press FaceTime's Call and End buttons.
+4. Test: `HQN_URL=… SMS_BRIDGE_TOKEN=… node scripts/mac-sms-bridge/call-bridge.mjs`, then click Call via Mac on a prospect.
+5. Keep it running: copy `com.homequote.call-bridge.plist` to `~/Library/LaunchAgents/`, fill in the CHANGE_ME values, `launchctl load ~/Library/LaunchAgents/com.homequote.call-bridge.plist`.
+
+During a call the Mac's sound output and input are switched to the BlackHole devices, so you won't hear
+the Mac; they switch back when the call ends. When the person on the other end hangs up, the caller still
+presses Hang up (FaceTime doesn't tell the bridge). A call nobody hangs up closes after 60 minutes.
