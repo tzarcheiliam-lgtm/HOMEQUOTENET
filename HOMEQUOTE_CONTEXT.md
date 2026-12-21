@@ -229,6 +229,18 @@ must move together"):
    `public.is_staff()`, `public.is_call_agent()` (added 0011: `role in
    ('caller','setter')`), and `public.auth_contractor_id()`
 
+   **Write these calls as `(select public.is_admin())`, `(select auth.uid())`
+   etc., never bare.** A bare call runs once per row (each one a `profiles`
+   lookup); wrapped, Postgres runs it once per query. Migration
+   `0082_rls_cache_role_checks.sql` (2026-12-21) rewrote every public policy
+   this way after callers saw ~15 s waits saving an outcome: a caller's count
+   of ~4,000 prospects went from ~510 ms to ~5 ms. Who can see what did not
+   change (production dry run: 145 tables × admin/caller/setter/contractor,
+   0 differences). Helpers that take a row column
+   (`prospect_assigned_to_me(prospect_id)`, `owns_assignment(...)`) stay
+   per-row. A new migration that adds a policy should use the wrapped form;
+   `tests/rls-cached-checks.test.ts` fails if any bare call is left.
+
 `caller`/`setter` reads of `email_templates` were widened in
 `0027_email_templates_call_workspace.sql` specifically so Calls > Emails could
 use the shared template library — writes stayed admin-only.
