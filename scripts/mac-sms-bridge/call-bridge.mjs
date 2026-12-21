@@ -174,6 +174,7 @@ on run argv
       if exists process (procName as text) then
         repeat with w in windows of process (procName as text)
           set out to my collectText(w, 0, out)
+          set end of out to "<<WIN>>"
         end repeat
       end if
     end repeat
@@ -185,7 +186,9 @@ end run`;
 async function callTimerShowing() {
   try {
     const { stdout } = await run('osascript', ['-e', TEXT_SCRIPT, 'NotificationCenter', 'FaceTime'], { timeout: 8000 });
-    return /(^|\s)\d{1,2}:\d{2}(\s|$)/m.test(stdout);
+    // Only FaceTime's own banner/window (desktop widgets live in NotificationCenter too), and only a line that is
+    // exactly a timer: "0:07" counts, a clock "11:34," or an event "10:00 AM" does not.
+    return stdout.split('<<WIN>>').some((win) => /FaceTime/.test(win) && !/\bwidget\b/.test(win) && /^\d{1,2}:\d{2}$/m.test(win));
   } catch { return false; }
 }
 
@@ -202,7 +205,8 @@ async function openLineWindow(url) {
 }
 
 async function closeLineWindow() {
-  await run('pkill', ['-f', `--user-data-dir=${CHROME_PROFILE}`]).catch(() => null);
+  // '--' first: macOS pkill reads a pattern starting with '--' as an option otherwise.
+  await run('pkill', ['-f', '--', `--user-data-dir=${CHROME_PROFILE}`]).catch(() => null);
 }
 
 /** The line page's status text ("Phone line connected." ...), read over the local DevTools port. */
