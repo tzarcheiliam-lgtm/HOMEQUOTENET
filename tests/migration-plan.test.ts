@@ -25,7 +25,7 @@ describe('migration planner', () => {
     expect(names).toEqual(expect.arrayContaining(['0040_signing_templates_reminders_codes.sql', '0041_visual_workflow_builder.sql', '0042_contracts_templates.sql', '0042_meta_ads_analytics_outcomes.sql']));
     // Policy/trigger-only migrations create nothing detectable; this list must not grow silently.
     const undetectable = files.filter((f) => !Object.values(sentinelsOf(f.sql)).some((v) => (v as { size?: number; length?: number }).size || (v as { length?: number }).length)).map((f) => f.name);
-    expect(undetectable).toEqual(['0022_restore_contractor_activity_visibility.sql', '0027_email_templates_call_workspace.sql', '0033_workflow_send_push.sql', '0055_meta_website_crm_events.sql', '0071_mcp_book_appointment.sql', '0072_dedupe_sales_appointments.sql', '0080_owner_conversation_goal.sql']); // 0071 only widens a check constraint; 0080 only changes a column default and existing goals
+    expect(undetectable).toEqual(['0022_restore_contractor_activity_visibility.sql', '0027_email_templates_call_workspace.sql', '0033_workflow_send_push.sql', '0055_meta_website_crm_events.sql', '0071_mcp_book_appointment.sql', '0072_dedupe_sales_appointments.sql', '0080_owner_conversation_goal.sql', '0081_daily_goal_back_to_100.sql', '0082_rls_cache_role_checks.sql']); // 0071 only widens a check constraint; 0080 and 0081 only change a column default and existing goals; 0082 only rewrites policy expressions
   });
   it('FRESH database: every migration is missing, and the plan is ALL of them in order', async () => {
     const db = new PGlite();

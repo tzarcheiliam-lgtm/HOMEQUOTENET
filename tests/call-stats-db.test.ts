@@ -130,8 +130,8 @@ describe('getGoalSnapshot', () => {
   it('counts homeowner conversations for setters, not notes or no-answers', async () => {
     const s = await stats.getGoalSnapshot(id.setter);
     expect(s.today).toBe(12);
-    // Never set by an admin: the 0080 default.
-    expect(s.goal).toBe(15);
+    // Never set by an admin: the 0081 default.
+    expect(s.goal).toBe(100);
   });
 });
 
