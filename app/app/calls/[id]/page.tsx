@@ -37,6 +37,7 @@ import {
   telHref,
 } from '@/components/calls/format';
 import { cn } from '@/lib/utils';
+import { DialLink } from '@/components/calls/dial-mode';
 
 export const metadata = { title: 'Prospect · HomeQuote Network' };
 
@@ -112,10 +113,10 @@ export default async function ProspectPage({
         backLabel="Back to call list"
       >
         {tel ? (
-          <a href={tel} className={cn(buttonVariants({ size: 'lg' }), 'gap-2 max-lg:hidden')}>
+          <DialLink tel={tel} className={cn(buttonVariants({ size: 'lg' }), 'gap-2 max-lg:hidden')}>
             <Phone className="size-4" aria-hidden="true" />
             Call {fmtPhone(p.phone)}
-          </a>
+          </DialLink>
         ) : (
           <span
             className={cn(
@@ -143,9 +144,9 @@ export default async function ProspectPage({
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3 lg:hidden">
         <div className="min-w-0">
           {tel ? (
-            <a href={tel} className="text-2xl font-semibold tabular-nums tracking-tight">
+            <DialLink tel={tel} className="text-2xl font-semibold tabular-nums tracking-tight">
               {fmtPhone(p.phone)}
-            </a>
+            </DialLink>
           ) : (
             <p className="text-2xl font-semibold tabular-nums tracking-tight text-muted-foreground line-through">
               {fmtPhone(p.phone)}

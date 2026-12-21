@@ -11,6 +11,7 @@ import { AddToCalendar, type AddToCalendarProps } from '@/components/calls/add-t
 import { groupByDay, initialDay, monthGrid, monthLabel, weekdayOf, type MonthKey } from '@/lib/calls/calendar-grid';
 import { CALL_TZ } from '@/lib/calls/goals';
 import type { SalesAppointmentStatus } from '@/lib/types';
+import { DialLink } from './dial-mode';
 
 export interface CalendarItem {
   id: string;
@@ -301,9 +302,9 @@ export function AppointmentsCalendar({
                       </ul>
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {a.tel && a.status !== 'cancelled' ? (
-                          <a href={a.tel} className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5')}>
+                          <DialLink tel={a.tel} className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5')}>
                             <Phone aria-hidden="true" /> Call
-                          </a>
+                          </DialLink>
                         ) : null}
                         <AddToCalendar {...a.calendar} compact />
                       </div>

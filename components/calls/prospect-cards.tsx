@@ -7,6 +7,7 @@ import { isDialable } from '@/lib/calls/rules';
 import type { ProspectListRow } from '@/lib/data/prospects';
 import { DispositionBadge } from './disposition-badge';
 import { fmtDateTime, fmtPhone, fmtRelative, isDue, telHref } from './format';
+import { DialLink } from './dial-mode';
 
 /**
  * Phone version of the calling list (below lg; the table takes over above).
@@ -106,14 +107,14 @@ export function ProspectCards({
 
               <div className="flex gap-2 border-t p-3">
                 {tel ? (
-                  <a
-                    href={tel}
+                  <DialLink
+                    tel={tel}
                     aria-label={`Call ${p.company_name}`}
                     className={cn(buttonVariants(), 'flex-[2] gap-2')}
                   >
                     <Phone className="size-4" aria-hidden="true" />
                     Call
-                  </a>
+                  </DialLink>
                 ) : (
                   <span
                     aria-disabled="true"

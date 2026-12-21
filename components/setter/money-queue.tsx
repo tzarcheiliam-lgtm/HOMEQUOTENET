@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { telHref } from '@/components/calls/format';
 import { QUEUE_LABELS, type QueueItem } from '@/lib/setter/queue';
 import { formatMoney } from '@/lib/setter/money';
+import { DialLink } from '@/components/calls/dial-mode';
 
 const TONE: Record<'red' | 'amber' | 'blue' | 'slate', string> = {
   red: 'bg-red-100 text-red-800',
@@ -76,10 +77,10 @@ export function MoneyQueue({
                     <span className="block truncate text-xs text-muted-foreground">{i.detail}</span>
                   </Link>
                   {tel ? (
-                    <a href={tel} aria-label={`Call ${i.title}`} className={cn(buttonVariants({ size: 'sm' }), 'shrink-0 gap-1.5')}>
+                    <DialLink tel={tel} aria-label={`Call ${i.title}`} className={cn(buttonVariants({ size: 'sm' }), 'shrink-0 gap-1.5')}>
                       <Phone className="size-3.5" aria-hidden="true" />
                       <span className="max-sm:hidden">Call</span>
-                    </a>
+                    </DialLink>
                   ) : (
                     <Link href={i.href} aria-label={`Open ${i.title}`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0')}>
                       <ChevronRight className="size-4" aria-hidden="true" />
