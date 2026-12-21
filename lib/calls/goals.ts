@@ -13,8 +13,8 @@ import { CONVERSATION_OUTCOMES, DM_REACHED_OUTCOMES } from './constants';
  * except the pace projection, which says so.
  */
 
-/** Owner conversations a day. Was 100 when every pickup counted (migration 0080 moved untouched goals). */
-export const DEFAULT_DAILY_GOAL = 15;
+/** Owner conversations a day. Owner's call (2026-12-21): 100, set back by migration 0081 after 0080 briefly made it 15. */
+export const DEFAULT_DAILY_GOAL = 100;
 export const MIN_DAILY_GOAL = 1;
 export const MAX_DAILY_GOAL = 1000;
 export const CALL_TZ = 'America/Los_Angeles';

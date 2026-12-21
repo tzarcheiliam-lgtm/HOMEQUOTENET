@@ -32,10 +32,10 @@ const ev = (local: string, key: string | null = null, outcome: CallEvent['outcom
 });
 
 describe('goal basics', () => {
-  it('clamps goals into 1–1000 and defaults junk to the 15 default', () => {
+  it('clamps goals into 1–1000 and defaults junk to the 100 default', () => {
     expect(clampGoal(0)).toBe(1);
     expect(clampGoal(5000)).toBe(1000);
-    expect(clampGoal('abc')).toBe(15);
+    expect(clampGoal('abc')).toBe(100);
     expect(clampGoal('80')).toBe(80);
   });
 
@@ -249,7 +249,7 @@ describe('only owner conversations count toward the goal', () => {
     // A setter's homeowner contact: the homeowner is the decision maker.
     expect(countsTowardGoal({ outcome: null })).toBe(true);
     expect(countsTowardGoal({ outcome: null, unanswered: true })).toBe(false);
-    expect(DEFAULT_DAILY_GOAL).toBe(15);
+    expect(DEFAULT_DAILY_GOAL).toBe(100);
   });
 });
 
