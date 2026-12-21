@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { DialModeToggle } from './dial-mode';
 
 const ITEMS = [
   { href: '/app/calls', label: 'Prospects', exact: true },
@@ -40,6 +41,7 @@ export function CallsSubnav() {
           </Link>
         );
       })}
+      <DialModeToggle className="my-1.5 ml-auto" />
     </nav>
   );
 }

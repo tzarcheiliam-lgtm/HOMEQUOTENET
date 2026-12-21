@@ -8,6 +8,7 @@ import { ActionBarItem, MobileActionBar } from '@/components/mobile/mobile-actio
 import type { ProspectDisposition } from '@/lib/types';
 import { useGoal } from './goal/goal-provider';
 import { openQuickEmail } from '@/lib/calls/quick-email-events';
+import { useDialHref } from './dial-mode';
 
 type Tab = 'info' | 'script' | 'log' | 'history';
 
@@ -59,7 +60,7 @@ export function CallWorkspace({
   script,
   history,
   historyCount,
-  tel,
+  tel: telProp,
   dnc,
   nextHref,
   emailable = false,
@@ -78,6 +79,8 @@ export function CallWorkspace({
   emailable?: boolean;
 }) {
   const router = useRouter();
+  // Phone app or FaceTime Audio, per the caller's choice on this device.
+  const tel = useDialHref(telProp);
   const [tab, setTab] = useState<Tab>('info');
   const [preset, setPreset] = useState<Preset | null>(null);
 

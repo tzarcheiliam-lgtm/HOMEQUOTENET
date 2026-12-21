@@ -41,6 +41,7 @@ import { AppointmentsCalendar, type CalendarItem } from '@/components/calls/appo
 import { gridRange, monthFrom, monthGrid, shiftMonth } from '@/lib/calls/calendar-grid';
 import { dayKey } from '@/lib/calls/goals';
 import type { SalesAppointmentStatus } from '@/lib/types';
+import { DialLink } from '@/components/calls/dial-mode';
 
 export const metadata = { title: 'Sales appointments · HomeQuote Network' };
 
@@ -341,14 +342,14 @@ export default async function SalesAppointmentsPage({
                   ) : null}
                   <div className="flex items-center gap-2 border-t pt-3">
                     {tel ? (
-                      <a
-                        href={tel}
+                      <DialLink
+                        tel={tel}
                         aria-label={`Call ${a.company_name}`}
                         className={cn(buttonVariants(), 'shrink-0 gap-2')}
                       >
                         <Phone className="size-4" aria-hidden="true" />
                         Call
-                      </a>
+                      </DialLink>
                     ) : null}
                     {(isAdmin || a.partner_id === me.id) && ['scheduled', 'confirmed', 'rescheduled'].includes(a.status) ? <EditAppointment meeting={{ id: a.id, company: a.company_name, scheduledAt: a.scheduled_at, timeZone: a.time_zone, appointmentType: a.appointment_type, contactInfo: a.contact_info, decisionMakerName: a.decision_maker_name, notes: a.notes }} /> : null}
                     <AppointmentStatusControl id={a.id} status={a.status} />

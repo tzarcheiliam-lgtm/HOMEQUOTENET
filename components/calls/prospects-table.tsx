@@ -22,6 +22,7 @@ import type { ProspectListRow, CallerOption } from '@/lib/data/prospects';
 import { DispositionBadge } from './disposition-badge';
 import { ProspectCards } from './prospect-cards';
 import { fmtDateTime, fmtPhone, fmtRelative, isDue, siteHref, siteLabel, telHref } from './format';
+import { DialLink } from './dial-mode';
 
 /**
  * The calling list. Dense on purpose — a caller works down it — but the
@@ -232,14 +233,14 @@ export function ProspectsTable({
                   <TableCell>
                     <div className="flex items-center justify-end gap-1.5">
                       {tel ? (
-                        <a
-                          href={tel}
+                        <DialLink
+                          tel={tel}
                           className={cn(buttonVariants({ size: 'sm' }), 'gap-1.5')}
                           aria-label={`Call ${p.company_name}`}
                         >
                           <Phone className="size-3.5" aria-hidden="true" />
                           Call
-                        </a>
+                        </DialLink>
                       ) : (
                         <Button size="sm" disabled title={dnc ? 'Do not call' : 'No phone number'}>
                           <Phone className="size-3.5" aria-hidden="true" />

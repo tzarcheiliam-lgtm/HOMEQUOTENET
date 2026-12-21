@@ -7,6 +7,7 @@ import { telHref } from '@/lib/leads/lead-emails';
 import { fmtDateTime, fmtRelative } from '@/components/calls/format';
 import type { MobileHomeData } from '@/lib/data/mobile-home';
 import type { UserRole } from '@/lib/types';
+import { DialLink } from '@/components/calls/dial-mode';
 
 function greeting(): string {
   const hour = Number(
@@ -77,9 +78,9 @@ export function MobileHome({ data, name, role }: { data: MobileHomeData; name: s
                       <p className="text-sm text-amber-700 dark:text-amber-400">Callback due {fmtRelative(c.next_callback_at)} · {fmtDateTime(c.next_callback_at)}</p>
                     </Link>
                     {tel ? (
-                      <a href={tel} aria-label={`Call ${c.company_name}`} className="mr-3 flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground active:opacity-80">
+                      <DialLink tel={tel} aria-label={`Call ${c.company_name}`} className="mr-3 flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground active:opacity-80">
                         <PhoneCall className="size-5" aria-hidden="true" />
-                      </a>
+                      </DialLink>
                     ) : null}
                   </MobileCard>
                 </li>
