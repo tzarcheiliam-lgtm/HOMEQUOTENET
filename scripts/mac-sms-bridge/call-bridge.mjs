@@ -188,7 +188,7 @@ async function callTimerShowing() {
     const { stdout } = await run('osascript', ['-e', TEXT_SCRIPT, 'NotificationCenter', 'FaceTime'], { timeout: 8000 });
     // Only FaceTime's own banner/window (desktop widgets live in NotificationCenter too), and only a line that is
     // exactly a timer: "0:07" counts, a clock "11:34," or an event "10:00 AM" does not.
-    return stdout.split('<<WIN>>').some((win) => /FaceTime/.test(win) && !/\bwidget\b/.test(win) && /^\d{1,2}:\d{2}$/m.test(win));
+    return stdout.split('<<WIN>>').some((win) => /FaceTime/.test(win) && /^\d{1,2}:\d{2}$/m.test(win));
   } catch { return false; }
 }
 
