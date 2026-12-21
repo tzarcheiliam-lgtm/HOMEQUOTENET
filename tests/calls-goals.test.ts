@@ -32,10 +32,10 @@ const ev = (local: string, key: string | null = null, outcome: CallEvent['outcom
 });
 
 describe('goal basics', () => {
-  it('clamps goals into 1–1000 and defaults junk to 100', () => {
+  it('clamps goals into 1–1000 and defaults junk to the 15 default', () => {
     expect(clampGoal(0)).toBe(1);
     expect(clampGoal(5000)).toBe(1000);
-    expect(clampGoal('abc')).toBe(100);
+    expect(clampGoal('abc')).toBe(15);
     expect(clampGoal('80')).toBe(80);
   });
 
@@ -129,7 +129,7 @@ describe('pace (8 AM – 5 PM Los Angeles)', () => {
 
   it('celebrates overflow', () => {
     const p = paceFor(112, 100, LA('2026-10-27T15:00:00'));
-    expect(paceMessage(p, 112, 100)).toBe('+12 bonus calls');
+    expect(paceMessage(p, 112, 100)).toBe('+12 bonus conversations');
   });
 });
 
@@ -239,7 +239,21 @@ describe('one-tap outcomes', () => {
   });
 });
 
-describe('only conversations count on the board', () => {
+describe('only owner conversations count toward the goal', () => {
+  it('counts a decision-maker conversation, never a gatekeeper or a do-not-call', async () => {
+    const { countsTowardGoal, DEFAULT_DAILY_GOAL } = await import('@/lib/calls/goals');
+    for (const o of ['spoke_with_dm', 'callback_requested', 'interested', 'follow_up_required', 'appointment_booked', 'not_interested'] as const)
+      expect(countsTowardGoal({ outcome: o })).toBe(true);
+    for (const o of ['gatekeeper', 'do_not_call', 'no_answer', 'left_voicemail', 'wrong_number', 'duplicate', 'new', 'calling'] as const)
+      expect(countsTowardGoal({ outcome: o })).toBe(false);
+    // A setter's homeowner contact: the homeowner is the decision maker.
+    expect(countsTowardGoal({ outcome: null })).toBe(true);
+    expect(countsTowardGoal({ outcome: null, unanswered: true })).toBe(false);
+    expect(DEFAULT_DAILY_GOAL).toBe(15);
+  });
+});
+
+describe('a pickup counts as a conversation (the widget feed’s connects)', () => {
   it('skips no-answers, voicemails, wrong numbers and duplicates', async () => {
     const { countsAsConversation } = await import('@/lib/calls/goals');
     for (const o of ['no_answer', 'left_voicemail', 'wrong_number', 'duplicate', 'new', 'calling'] as const)

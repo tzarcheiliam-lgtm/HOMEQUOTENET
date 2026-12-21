@@ -18,6 +18,7 @@ import {
   type SetterBadge,
 } from '@/lib/setter/money';
 import { chancesToBook, rankQueue, type QueueItem } from '@/lib/setter/queue';
+import { NEEDS_RESULT_HREF, needsResult } from '@/lib/calls/meeting-results';
 import { isLeaderboardEnabled } from '@/lib/data/call-stats';
 import { loadMeetings, loadPartners } from '@/lib/data/setter-money';
 
@@ -120,6 +121,18 @@ export async function getSetterDashboard(userId: string): Promise<SetterDashboar
   /* ---- Queue ---- */
   const items: QueueItem[] = [];
   const in48h = now.getTime() + 2 * DAY;
+  // Past meetings still marked scheduled: nobody said whether they happened (lib/calls/meeting-results.ts).
+  for (const m of mine) {
+    if (!needsResult({ status: m.status, scheduled_at: m.scheduledAt, sale_outcome: m.saleOutcome }, 'partner', now)) continue;
+    items.push({
+      kind: 'result',
+      id: `result-${m.id}`,
+      title: m.companyName,
+      detail: `Meeting was ${fmtDateTime(m.scheduledAt)} — mark it Completed or No-show`,
+      href: NEEDS_RESULT_HREF,
+      at: m.scheduledAt,
+    });
+  }
   for (const m of mine) {
     const t = Date.parse(m.scheduledAt);
     if (m.status === 'scheduled' && m.saleOutcome === null && t > now.getTime() && t <= in48h) {

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { CalendarCheck, CalendarDays, List } from 'lucide-react';
 import { requireCallWorkspace } from '@/lib/auth';
-import { listCalendarAdds, listPartners, listSalesAppointments } from '@/lib/data/prospects';
+import { countMeetingsNeedingResult, listCalendarAdds, listPartners, listSalesAppointments } from '@/lib/data/prospects';
+import { MissingResultsBanner } from '@/components/calls/missing-results-banner';
 import { siteUrl } from '@/lib/calendar/config';
 import { googleCalendarUrl, googleDayUrl, salesMeetingEvent } from '@/lib/calls/calendar-links';
 import { AddToCalendar, type AddToCalendarProps } from '@/components/calls/add-to-calendar';
@@ -78,13 +79,17 @@ export default async function SalesAppointmentsPage({
 
   const partners = await listPartners();
   const rateOf = new Map(partners.map((p) => [p.id, p.payPerSale]));
-  const needsDecision = isAdmin && when === 'decide';
-  const rows = await listSalesAppointments(
-    partners,
-    calendar
-      ? { partner, status, ...gridRange(grid) }
-      : { partner, status, upcoming: when === 'upcoming', needsDecision }
-  );
+  const viewer = isAdmin ? 'admin' : 'partner';
+  const needsResult = !calendar && when === 'decide' ? viewer : undefined;
+  const [rows, missingResults] = await Promise.all([
+    listSalesAppointments(
+      partners,
+      calendar
+        ? { partner, status, ...gridRange(grid) }
+        : { partner, status, upcoming: when === 'upcoming', needsResult }
+    ),
+    countMeetingsNeedingResult(me),
+  ]);
   const adds = await listCalendarAdds(rows.map((r) => r.id));
   // Reminder texts (admins can read them; RLS returns nothing for callers, or before migration 0068).
   // Who joined each video meeting and for how long (§52; empty before migration 0076).
@@ -229,6 +234,8 @@ export default async function SalesAppointmentsPage({
       </PageHeader>
       <CallsSubnav />
 
+      {needsResult ? null : <MissingResultsBanner count={missingResults} viewer={viewer} />}
+
       <Card className="p-3">
         <form method="get" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           {isAdmin ? (
@@ -258,7 +265,7 @@ export default async function SalesAppointmentsPage({
             <Select name="when" defaultValue={when} aria-label="When" className="sm:w-auto">
               <option value="upcoming">Upcoming</option>
               <option value="all">All dates</option>
-              {isAdmin ? <option value="decide">Needs a sale decision</option> : null}
+              <option value="decide">Needs a result</option>
             </Select>
           )}
           <Button type="submit" size="sm" className="col-span-2 sm:col-span-1">
