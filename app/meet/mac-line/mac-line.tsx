@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client';
 
 /** Fragment: base64url JSON { serverUrl, token, in?, out? }. in/out are parts of audio device names. */
-interface LineConfig { serverUrl: string; token: string; in?: string; out?: string }
+interface LineConfig { serverUrl: string; token: string; in?: string; out?: string; gain?: number }
+
+/** How much to boost FaceTime's sound before the caller hears it. */
+const LINE_GAIN = 4;
 
 function readConfig(): LineConfig | null {
   try {
@@ -31,6 +34,7 @@ export function MacLine() {
     history.replaceState(null, '', window.location.pathname);
     const room = new Room({ adaptiveStream: false, dynacast: false });
     let closed = false;
+    let cleanup = () => {};
     (async () => {
       // Device names only show after mic permission (granted once for this site in Chrome).
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -46,13 +50,24 @@ export function MacLine() {
       });
       room.on(RoomEvent.Disconnected, () => { if (!closed) setStatus('Left the call.'); });
       await room.connect(cfg.serverUrl, cfg.token);
-      // A cable, not a person: no echo cancelling or level riding on the phone side.
-      await room.localParticipant.setMicrophoneEnabled(true, {
-        deviceId: input.deviceId, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+      // A cable, not a person: no echo cancelling or level riding on the phone side. FaceTime plays the far end
+      // quietly, so boost it (gain, then a compressor so loud voices don't clip) before sending it to the caller.
+      const raw = await navigator.mediaDevices.getUserMedia({
+        audio: { deviceId: { exact: input.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
+      const ctx = new AudioContext();
+      const gain = ctx.createGain();
+      gain.gain.value = cfg.gain ?? LINE_GAIN;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.ratio.value = 12;
+      const out = ctx.createMediaStreamDestination();
+      ctx.createMediaStreamSource(raw).connect(gain).connect(limiter).connect(out);
+      await room.localParticipant.publishTrack(out.stream.getAudioTracks()[0], { source: Track.Source.Microphone, name: 'phone-line' });
+      cleanup = () => { raw.getTracks().forEach((t) => t.stop()); void ctx.close(); };
       setStatus('Phone line connected.');
     })().catch((e: unknown) => setStatus(`Could not connect: ${e instanceof Error ? e.message : 'error'}`));
-    return () => { closed = true; void room.disconnect(); };
+    return () => { closed = true; void room.disconnect(); cleanup(); };
   }, []);
 
   return <main className="p-8 font-sans text-sm" aria-live="polite">{status}</main>;
