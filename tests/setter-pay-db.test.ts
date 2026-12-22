@@ -134,3 +134,36 @@ describe('0062 sale outcomes on sales meetings', () => {
     expect((await meetingRow()).partner_id).toBe(id.other);
   });
 });
+
+describe('0083 how a sales meeting went', () => {
+  const recap = async () =>
+    (await db.query<{ meeting_recap: string | null }>('select meeting_recap from public.prospect_sales_appointments where id = $1', [id.meeting])).rows[0].meeting_recap;
+
+  it('an admin writes how the meeting went', async () => {
+    await as(id.admin, () =>
+      db.query(`update public.prospect_sales_appointments set meeting_recap = 'Owner liked it, wants the pilot. Call Fri.' where id = $1`, [id.meeting])
+    );
+    expect(await recap()).toBe('Owner liked it, wants the pilot. Call Fri.');
+  });
+
+  it('the booking setter cannot write or change it', async () => {
+    // Back to the setter whose prospect it is, so RLS lets them update the row and only the guard stands in the way.
+    await db.query('update public.prospect_sales_appointments set partner_id = $2 where id = $1', [id.meeting, id.setter]);
+    await as(id.setter, () => db.query(`update public.prospect_sales_appointments set notes = 'bring the pilot sheet' where id = $1`, [id.meeting]));
+    await expect(
+      as(id.setter, () => db.query(`update public.prospect_sales_appointments set meeting_recap = 'went great' where id = $1`, [id.meeting]))
+    ).rejects.toThrow(/administrator/);
+    await expect(
+      as(id.setter, () =>
+        db.query(`insert into public.prospect_sales_appointments (prospect_id, partner_id, scheduled_at, meeting_recap) values ($1, $2, now(), 'x')`, [id.prospect, id.setter])
+      )
+    ).rejects.toThrow(/administrator/);
+    expect(await recap()).toBe('Owner liked it, wants the pilot. Call Fri.');
+  });
+
+  it('is capped at 4,000 characters', async () => {
+    await expect(
+      db.query(`update public.prospect_sales_appointments set meeting_recap = repeat('a', 4001) where id = $1`, [id.meeting])
+    ).rejects.toThrow(/meeting_recap_check/);
+  });
+});

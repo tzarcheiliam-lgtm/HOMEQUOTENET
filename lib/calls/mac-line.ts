@@ -18,6 +18,16 @@ export function e164(phone: string | null | undefined): string | null {
   return null;
 }
 
+/**
+ * Who may place calls through the Mac. Liam only for now (Liam, 2026-12-22): his profile id.
+ * Widen this list (or swap it for a role check) when the team starts using it.
+ */
+export const MAC_CALL_USER_IDS: readonly string[] = ['c409c303-0cac-4ffd-8891-38e6bcc2fc5e'];
+
+export function canUseMacCalling(me: { id: string; is_active?: boolean } | null | undefined): boolean {
+  return !!me && me.is_active !== false && MAC_CALL_USER_IDS.includes(me.id);
+}
+
 export function macCallRoom(id: string): string {
   return `maccall-${id}`;
 }
