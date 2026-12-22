@@ -10,9 +10,9 @@ const push = vi.fn(async (...args: any[]) => (void args, { recipients: 0, notifi
 vi.mock('@/lib/notifications/service', () => ({ sendPushNotification: (i: any) => push(i) }));
 
 import { describeWhen, planFollowUps, planMeetingReminders, planNoShow } from '@/lib/sms/reminder-plan';
-import { DEFAULT_REMINDER_CONFIG, isConfirmReply, isRescheduleReply, reminderConfig, reminderTemplateProblem, renderReminder } from '@/lib/sms/reminder-config';
+import { DEFAULT_REMINDER_CONFIG, isAcknowledgment, isConfirmReply, isRescheduleReply, reminderConfig, reminderTemplateProblem, renderReminder } from '@/lib/sms/reminder-config';
 import { reminderChip } from '@/lib/sms/reminder-status';
-import { runTextReminders } from '@/lib/sms/reminders';
+import { runTextReminders, supersededAppointments } from '@/lib/sms/reminders';
 import { handleInbound } from '@/lib/sms/service';
 
 const LA = 'America/Los_Angeles';
@@ -75,6 +75,19 @@ describe('reminder wording and replies', () => {
   it.each(['yes', 'Y', 'Yes!', 'ok', 'confirmed', '👍', 'See you then'])('%j confirms', (t) => expect(isConfirmReply(t)).toBe(true));
   it.each(['yes but can we move it', 'who is this', 'no'])('%j does not confirm', (t) => expect(isConfirmReply(t)).toBe(false));
   it.each(['R', 'reschedule', "I can't make it tomorrow", 'need a new time'])('%j asks to reschedule', (t) => expect(isRescheduleReply(t)).toBe(true));
+  it.each(['ok', 'Thanks!', 'thank you', 'got it', '👍', 'Liked “Hi Juliana, it\'s Pool Masters LA.”', 'Loved “See you then”'])('%j is just an acknowledgment', (t) => expect(isAcknowledgment(t)).toBe(true));
+  it.each(['After 5 PM will be available tomorrow.', 'I am here waiting', '13332 Sunflower ct Moreno Valley Ca 92553', 'Send me a receipt', '\uFFFC'])('%j needs a person', (t) => expect(isAcknowledgment(t)).toBe(false));
+  it('treats two live visits a day apart on one lead as one booking made twice (the newest wins)', () => {
+    const base = { status: 'scheduled', leadId: 'L1' };
+    const got = supersededAppointments([
+      { ...base, id: 'bot', scheduledAt: '2026-12-21T17:00:00Z', createdAt: '2026-12-18T21:51:24Z' },
+      { ...base, id: 'staff', scheduledAt: '2026-12-21T19:00:00Z', createdAt: '2026-12-19T05:37:44Z' },
+      { ...base, id: 'followup', scheduledAt: '2027-01-05T19:00:00Z', createdAt: '2026-12-19T06:00:00Z' },
+      { ...base, id: 'cancelled', status: 'cancelled', scheduledAt: '2026-12-21T18:00:00Z', createdAt: '2026-12-20T00:00:00Z' },
+      { ...base, id: 'other-lead', leadId: 'L2', scheduledAt: '2026-12-21T17:00:00Z', createdAt: '2026-12-01T00:00:00Z' },
+    ]);
+    expect([...got]).toEqual(['bot']);
+  });
   it('shows the right chip on a meeting', () => {
     const at = (m: number) => new Date(T.getTime() + m * 60_000).toISOString();
     expect(reminderChip([{ step: 'booked', status: 'queued', created_at: at(0) }, { step: 'day_before', status: 'queued', created_at: at(5) }], null)).toEqual({ label: 'Day-before reminder sent', tone: 'muted' });
@@ -212,6 +225,88 @@ describe('homeowner appointment reminders', () => {
     expect(r.reason).toBe('reminder_confirmed');
     const notes = await q(`select body from public.lead_activities where lead_id=$1 order by created_at`, [leadId]);
     expect(notes.map((x) => x.body).join('\n')).toContain('Confirmed the visit');
+  });
+});
+
+describe('homeowner replies the assistant does not answer (Dec 2026 fixes)', () => {
+  const admin = randomUUID();
+  beforeAll(async () => {
+    await q(`insert into auth.users(id, email) values ($1, 'boss@x.test')`, [admin]);
+    // The auth trigger creates the profile; make it an active admin.
+    await q(`update public.profiles set role='admin', is_active=true, account_status='active' where id=$1`, [admin]);
+  });
+  let k = 0;
+  async function visit(when: string, created = T.toISOString()) {
+    k++;
+    const leadId = randomUUID(); const coId = randomUUID(); const asg = randomUUID(); const appt = randomUUID();
+    const phone = `(818) 555-06${String(10 + k).padStart(2, '0')}`;
+    await q(`insert into public.leads(id, first_name, last_name, phone, state, status) values ($1,'Jim','Coombs',$2,'CA','appointment_set')`, [leadId, phone]);
+    await q(`insert into public.contractors(id, name) values ($1,'Pool Masters LA')`, [coId]);
+    await q(`insert into public.lead_assignments(id, lead_id, contractor_id) values ($1,$2,$3)`, [asg, leadId, coId]);
+    await q(`insert into public.appointments(id, assignment_id, scheduled_at, created_at) values ($1,$2,$3,$4)`, [appt, asg, when, created]);
+    return { leadId, asg, appt, phone: `+1${phone.replace(/\D/g, '')}` };
+  }
+  const say = (phone: string, body: string, now: Date) => handleInbound(sb, { phone, body, guid: `g-${randomUUID()}` }, { now: () => now });
+  const textAlerts = () => push.mock.calls.filter((c) => String(c[0].title).startsWith('Text from'));
+
+  it('"ok" to a text that did not ask for YES gets no "you\'re all set" and pages nobody', async () => {
+    const v = await visit('2026-10-23T22:00:00Z');
+    await run(T); // the "booked" text: "Reply R anytime…"
+    const r = await say(v.phone, 'Sounds good', at('2026-10-21T19:10:00Z'));
+    expect(r.reason).toBe('reminder_acknowledged');
+    expect((await texts(v.phone)).map((t) => t.reminder_step)).toEqual(['booked']);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('confirms once; a second yes, or a yes after the visit started, sends nothing', async () => {
+    const v = await visit('2026-10-23T22:00:00Z');
+    await run(at('2026-10-22T17:05:00Z'));
+    expect((await say(v.phone, 'Yes', at('2026-10-22T17:30:00Z'))).reason).toBe('reminder_confirmed');
+    expect((await say(v.phone, 'Ok', at('2026-10-22T18:00:00Z'))).reason).toBe('reminder_acknowledged');
+    expect((await texts(v.phone)).filter((t) => t.body.startsWith("You're all set"))).toHaveLength(1);
+
+    const late = await visit('2026-10-23T20:00:00Z'); // 1:00 PM
+    await run(at('2026-10-22T17:05:00Z'));
+    expect((await say(late.phone, 'Okay', at('2026-10-23T20:21:00Z'))).reason).toBe('reminder_acknowledged');
+    expect((await texts(late.phone)).some((t) => t.body.startsWith("You're all set"))).toBe(false);
+  });
+
+  it('"After 5 PM…" then "Ok" is not a yes to 9 AM: a person is paged once for the burst, nothing automatic is sent', async () => {
+    const v = await visit('2026-10-23T16:00:00Z'); // 9:00 AM
+    await run(at('2026-10-22T17:05:00Z'));
+    await q(`update public.sms_conversations set status='handoff' where phone_e164=$1`, [v.phone]);
+    await say(v.phone, 'After 5 PM will be available tomorrow.', at('2026-10-22T23:42:00Z'));
+    const r = await say(v.phone, 'Ok', at('2026-10-22T23:48:00Z'));
+    expect(r.reason).toBe('status_handoff');
+    expect((await texts(v.phone)).some((t) => t.body.startsWith("You're all set"))).toBe(false);
+    expect(await q(`select id from public.sms_reminders where ref_id=$1 and step='confirmed'`, [v.appt])).toHaveLength(0);
+    const alerts = textAlerts();
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0][0]).toMatchObject({ title: 'Text from Jim Coombs', url: `/app/leads/${v.leadId}` });
+    expect(alerts[0][0].body).toContain('After 5 PM will be available tomorrow.');
+    expect(alerts[0][0].userIds).toContain(admin);
+  });
+
+  it('a text in a conversation a person owns pages the team; thanks and reactions do not', async () => {
+    const v = await visit('2026-10-23T18:00:00Z');
+    await run(T);
+    await q(`update public.sms_conversations set status='handoff' where phone_e164=$1`, [v.phone]);
+    await say(v.phone, 'Liked “Your free estimate visit is set”', at('2026-10-21T19:20:00Z'));
+    await say(v.phone, 'Thanks!', at('2026-10-21T19:21:00Z'));
+    expect(textAlerts()).toHaveLength(0);
+    await say(v.phone, "we were supposed to have a pool inspection at 11 but I've not seen anybody yet", at('2026-10-23T18:30:00Z'));
+    expect(textAlerts()).toHaveLength(1);
+    expect(textAlerts()[0][0].body).toContain("not seen anybody yet");
+  });
+
+  it('two live visits on one lead a few hours apart: reminders only for the newest', async () => {
+    const v = await visit('2026-10-23T16:00:00Z', T.toISOString()); // the assistant's 9 AM
+    const second = randomUUID();
+    await q(`insert into public.appointments(id, assignment_id, scheduled_at, created_at) values ($1,$2,'2026-10-23T18:00:00Z',$3)`, [second, v.asg, new Date(T.getTime() + H).toISOString()]);
+    await run(at('2026-10-22T17:05:00Z'));
+    const out = await texts(v.phone);
+    expect(out.filter((t) => t.reminder_step === 'day_before')).toHaveLength(1);
+    expect(out.find((t) => t.reminder_step === 'day_before')!.body).toContain('tomorrow at 11:00 AM');
   });
 });
 

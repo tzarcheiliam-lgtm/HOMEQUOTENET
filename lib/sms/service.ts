@@ -9,6 +9,8 @@ import type { Alert } from './health';
 import { notifyAdmins } from './health-notify';
 import { DEFAULT_ZONES, MAX_AI_TURNS } from './config';
 import { handleLeadReminderReply, handleProspectReply } from './reminder-replies';
+import { isAcknowledgment } from './reminder-config';
+import { alertTeam } from './reminders';
 import { isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, type Db, type VoiceSource } from './core';
 import { isClearYes, VOICE_NOTE_BUCKET, VOICE_NOTE_HISTORY, voiceLinkLine, voiceOfferMessage } from './voice-note';
 import { signVisitGrant, visitUrl } from './visit-link';
@@ -262,7 +264,8 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
   await emitReplyEvent(db, lead, (inRow as { id: string } | null)?.id ?? null, now);
   if (isHelp(body)) { await queue(db, c, helpReply(c.sender_name), { ai: false }); return { handled: true, replied: true }; }
   // "YES" / "R" to an appointment reminder.
-  const reminderReply = await handleLeadReminderReply(db, c, body, now);
+  const inboundId = (inRow as { id: string } | null)?.id ?? null;
+  const reminderReply = await handleLeadReminderReply(db, c, body, now, inboundId);
   if (reminderReply) return reminderReply;
   // A person owns this conversation now: store the message, flag it, no AI reply.
   // A workflow started this conversation and is handling replies itself (the assistant was not asked to take over).
@@ -274,9 +277,36 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
   }
   if (c.status !== 'active') {
     await note(db, c.lead_id, `New text from the lead: “${body.slice(0, 300)}”`, { needs_attention: true });
+    // Nobody automatic answers here, so a person has to know: before this, the text only landed on the lead's timeline
+    // and things like "nobody showed up" or a new address went unseen.
+    await alertUnanswered(db, c, body, inboundId);
     return { handled: true, reason: `status_${c.status}` };
   }
   return replyWithAgent(db, lead, deps, now);
+}
+
+/** "￼" is how a photo or file arrives through the Mac bridge. */
+const ATTACHMENT_ONLY = /^[\s\uFFFC]+$/;
+/** One alert per burst: they often send three texts in a row. */
+export const UNANSWERED_ALERT_QUIET_MS = 15 * 60_000;
+
+/**
+ * Push to the admins when a homeowner texts and no automatic reply will go out (a person owns the conversation).
+ * Skips plain "ok" / "thanks" / reactions, and texts that follow one they were already alerted about in the last
+ * 15 minutes. Best effort: never affects the conversation.
+ */
+export async function alertUnanswered(db: Db, c: { id: string; lead_id: string | null }, body: string, inboundId: string | null) {
+  try {
+    if (!c.lead_id || isAcknowledgment(body)) return;
+    const since = new Date(Date.now() - UNANSWERED_ALERT_QUIET_MS).toISOString();
+    const { data: recent } = await db.from('sms_messages').select('id,body').eq('conversation_id', c.id).eq('direction', 'in')
+      .gte('created_at', since).order('created_at', { ascending: false }).limit(10);
+    if (((recent ?? []) as { id: string; body: string }[]).some((m) => m.id !== inboundId && !isAcknowledgment(m.body))) return;
+    const { data: lead } = await db.from('leads').select('first_name,last_name').eq('id', c.lead_id).maybeSingle();
+    const name = [(lead as { first_name?: string | null } | null)?.first_name, (lead as { last_name?: string | null } | null)?.last_name].filter(Boolean).join(' ') || 'A homeowner';
+    const text = ATTACHMENT_ONLY.test(body) ? '(sent a photo or file)' : `“${body.replace(/\uFFFC/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)}”`;
+    await alertTeam(db, [], { title: `Text from ${name}`.slice(0, 80), body: `${text} Reply from the Mac or the lead page.`, url: `/app/leads/${c.lead_id}` });
+  } catch { /* the alert is a courtesy */ }
 }
 
 async function closedByFollowUps(db: Db, conversationId: string) {
