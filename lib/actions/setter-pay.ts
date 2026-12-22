@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/auth';
 import { firstMonthCommission, formatMoney } from '@/lib/setter/money';
+import { MAX_RECAP } from '@/lib/calls/meeting-results';
 
 /**
  * Administrator controls for setter pay: each partner's pay per sold meeting
@@ -24,6 +25,7 @@ async function audit(action: string, targetUserId: string | null, metadata: Reco
 
 const MIGRATION_HINT = 'Setter pay needs database migrations 0062 and 0079 — apply it, then try again.';
 const needsMigration = (msg: string) => /pay_per_sale|weekly_booking_goal|sale_outcome|setter_pay_amount|sale_decided|monthly_fee|churned_at/.test(msg);
+const RECAP_HINT = 'Saving how the meeting went needs database migration 0083 — apply it, then try again.';
 
 function revalidateMoney(userId?: string | null) {
   revalidatePath('/app');
@@ -77,7 +79,8 @@ const OPEN_STATUSES = ['scheduled', 'confirmed', 'rescheduled'];
  * Sold / Not sold / Undecided for one booked sales meeting. Sold fixes the
  * booking partner's pay on the meeting (their current rate, or an amount the
  * admin types), marks a still-open meeting completed, and drops a note in the
- * partner's notification inbox.
+ * partner's notification inbox. `recap` (how the meeting went, migration 0083)
+ * is saved whatever the outcome; blank clears it.
  */
 export async function recordSale(_prev: PayActionState, fd: FormData): Promise<PayActionState> {
   const me = await requireRole(['admin']);
@@ -117,6 +120,10 @@ export async function recordSale(_prev: PayActionState, fd: FormData): Promise<P
     pay = meeting.partner_id ? firstMonthCommission(fee) : 0; // nobody to pay: a since-removed account
   }
   const churned = outcome === 'sold' && String(fd.get('churned') ?? '0') === '1';
+  const recap = blankToNull(fd.get('recap'));
+  if (recap !== null && recap.length > MAX_RECAP) {
+    return { ok: false, error: `Keep how it went under ${MAX_RECAP.toLocaleString('en-US')} characters` };
+  }
 
   const decided = outcome !== 'undecided';
   const { error } = await supabase
@@ -128,13 +135,17 @@ export async function recordSale(_prev: PayActionState, fd: FormData): Promise<P
       setter_pay_amount: outcome === 'sold' ? pay : null,
       monthly_fee: outcome === 'sold' ? fee : null,
       churned_at: churned ? new Date().toISOString() : null,
+      ...(fd.has('recap') ? { meeting_recap: recap } : {}),
       ...(decided && OPEN_STATUSES.includes(meeting.status) ? { status: 'completed' } : {}),
       updated_by: me.id,
     })
     .eq('id', id);
-  if (error) return { ok: false, error: needsMigration(error.message) ? MIGRATION_HINT : error.message };
+  if (error) {
+    if (/meeting_recap/.test(error.message)) return { ok: false, error: RECAP_HINT };
+    return { ok: false, error: needsMigration(error.message) ? MIGRATION_HINT : error.message };
+  }
 
-  await audit('sales_appointment.sale', meeting.partner_id, { appointment_id: id, outcome, pay, monthly_fee: fee, churned });
+  await audit('sales_appointment.sale', meeting.partner_id, { appointment_id: id, outcome, pay, monthly_fee: fee, churned, recap: fd.has('recap') ? Boolean(recap) : undefined });
 
   // The partner hears about it in their bell; their dashboard celebrates on next open.
   if (outcome === 'sold' && meeting.partner_id && meeting.sale_outcome !== 'sold') {

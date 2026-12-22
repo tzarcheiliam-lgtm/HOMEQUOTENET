@@ -371,6 +371,7 @@ export default async function SalesAppointmentsPage({
                         pay={payOf(a)}
                         monthlyFee={a.monthly_fee == null ? null : Number(a.monthly_fee)}
                         churned={!!a.churned_at}
+                        recap={a.meeting_recap ?? null}
                       />
                       <CreditControl id={a.id} partnerId={a.partner_id} partners={partners} />
                     </div>
@@ -448,6 +449,7 @@ export default async function SalesAppointmentsPage({
                           pay={payOf(a)}
                           monthlyFee={a.monthly_fee == null ? null : Number(a.monthly_fee)}
                           churned={!!a.churned_at}
+                          recap={a.meeting_recap ?? null}
                         />
                       ) : (
                         a.sale_outcome ? <SaleBadge outcome={a.sale_outcome} pay={payOf(a)} /> : <span className="text-muted-foreground">—</span>

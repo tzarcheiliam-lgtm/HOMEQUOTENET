@@ -172,7 +172,7 @@ auth callback route handler).
 
 ### API (`app/api/**`, route handlers, not Server Actions)
 - `POST /api/calls/refresh` — triggers a Refresh Prospects run (Google Maps and/or Yelp; body `sources` optional)
-- `GET|POST /api/calls/mac`, `GET|DELETE /api/calls/mac/[id]` (admin only for now) — Call via Mac: queue a FaceTime Audio call on the office Mac, follow it, hang up; `POST /api/calls/mac-bridge` (SMS bridge token) — the Mac's pull/status endpoint (§Call via Mac)
+- `GET|POST /api/calls/mac`, `GET|DELETE /api/calls/mac/[id]` (Liam only for now: `canUseMacCalling`) — Call via Mac: queue a FaceTime Audio call on the office Mac, follow it, hang up; `POST /api/calls/mac-bridge` (SMS bridge token) — the Mac's pull/status endpoint (§Call via Mac)
 - `GET/POST /api/funnels/[slug]/session`, `POST /api/funnels/[slug]/booking` —
   funnel session state + booking confirmation callback
 - `POST /api/funnels/deliver` — cron-style delivery worker for funnel-captured
@@ -1326,6 +1326,7 @@ Charts are hand-written SVG/CSS (`components/calls/stats/charts.tsx`; no chart l
   - `sale_outcome` (`sold` | `not_sold` | null = undecided);
   - `sale_decided_at` / `sale_decided_by`;
   - `setter_pay_amount`: the pay fixed when the meeting is marked sold. A check keeps it only on sold rows, so later rate changes never rewrite past earnings.
+  - `meeting_recap` (migration `0083_sales_meeting_recap.sql`, 2026-12-22): how the meeting went, in the closer's words (what they said, objections, next step), ≤ 4,000 characters (`MAX_RECAP` in `lib/calls/meeting-results.ts`). Admin-only like the other sale columns: 0083 adds it to `guard_sales_appointment_pay()`. Written from the **"How did it go?"** box under Sold / Not sold on Sales appointments (`SaleOutcomeControl`, both the mobile card and the desktop Sale column), saved by `recordSale` whatever the outcome (blank clears it). Not shown to the booking setter.
 - **New trigger `guard_sales_appointment_pay()`:** non-admins cannot set the sale columns on insert or update, and cannot move `partner_id` (the credit). Setters still update their own meeting's status and confirmation under the existing RLS.
 - **Tests:** `tests/setter-pay-db.test.ts` (PGlite, every real migration).
 
@@ -1770,7 +1771,7 @@ Why: on 2026-12-21, 50 real sales meetings had been booked since September, 3 we
 - **Deploy order**: no migration needed for §54. §34's 0080 was applied to production on 2026-12-21, before this code deployed: until the deploy, the live app still counts every pickup (gatekeepers included) against the new goal of 15, so the ring fills early.
 ## Call via Mac — FaceTime Audio for callers on Windows (migration 0081, 2026-12-21; table applied to production 2026-12-21)
 Callers are on Windows, so FaceTime can't run on their machines. **Call via Mac** (button beside Call on
-`/app/calls/[id]`, desktop only, ADMINS ONLY for now per Liam 2026-12-21) queues a call in `mac_calls` (service role only, RLS on, no policies; a partial
+`/app/calls/[id]`, desktop only, **LIAM ONLY for now** per Liam 2026-12-22: `canUseMacCalling` / `MAC_CALL_USER_IDS` in `lib/calls/mac-line.ts`, checked by the page and by `POST|GET /api/calls/mac`; it was admins only on 2026-12-21) queues a call in `mac_calls` (service role only, RLS on, no policies; a partial
 unique index allows ONE active call: queued/dialing/live/ending). The caller's browser joins LiveKit room
 `maccall-<id>` (audio only). `scripts/mac-sms-bridge/call-bridge.mjs` on the office Mac (same HQN_URL +
 SMS_BRIDGE_TOKEN as the text bridge) claims it, switches the Mac's sound output/input to BlackHole 2ch/16ch

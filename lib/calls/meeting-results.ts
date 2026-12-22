@@ -18,6 +18,9 @@ import type { SalesAppointmentStatus } from '@/lib/types';
  *   (this includes the open-status ones, which an admin can also update).
  */
 
+/** The longest "how it went" note on a sales meeting (the column's check, migration 0083). */
+export const MAX_RECAP = 4000;
+
 /** A meeting is due a result this long after its start time. */
 export const RESULT_GRACE_MS = 60 * 60_000;
 

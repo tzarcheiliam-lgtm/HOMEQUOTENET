@@ -1,4 +1,5 @@
 import { MacCallButton } from '@/components/calls/mac-call-button';
+import { canUseMacCalling } from '@/lib/calls/mac-line';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Phone, ExternalLink, PhoneOff, AlarmClock, CalendarCheck, Video } from 'lucide-react';
@@ -115,8 +116,8 @@ export default async function ProspectPage({
         {tel ? (
           <>
             {/* Windows callers: the office Mac places the call on FaceTime Audio, they talk in the browser. */}
-            {/* Admins only for now (Liam, 2026-12-21). */}
-            {me.role === 'admin' && <MacCallButton prospectId={p.id} label={p.company_name} phoneLabel={fmtPhone(p.phone)} className="max-lg:hidden" />}
+            {/* Liam only for now (Liam, 2026-12-22): canUseMacCalling. */}
+            {canUseMacCalling(me) && <MacCallButton prospectId={p.id} label={p.company_name} phoneLabel={fmtPhone(p.phone)} className="max-lg:hidden" />}
             <a href={tel} className={cn(buttonVariants({ size: 'lg' }), 'gap-2 max-lg:hidden')}>
               <Phone className="size-4" aria-hidden="true" />
               Call {fmtPhone(p.phone)}

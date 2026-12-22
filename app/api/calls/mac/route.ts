@@ -4,22 +4,20 @@ import { getProfile } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { activeCall, e164, macCallPass, queueCall } from '@/lib/calls/mac-line.server';
+import { canUseMacCalling } from '@/lib/calls/mac-line';
 import { videoRoomsEnabled } from '@/lib/video/livekit.server';
 
 /**
  * "Call via Mac" (§7). POST queues a FaceTime Audio call on the owner's Mac and returns the
  * caller's pass into the call's audio room. GET says whether the Mac line is free.
- * Admins only for now.
+ * Liam only for now (canUseMacCalling).
  */
 export const dynamic = 'force-dynamic';
-
-// Admins only for now (Liam, 2026-12-21); widen to callers/setters when the team starts using it.
-const CALL_ROLES = new Set(['admin']);
 
 async function staff() {
   const me = await getProfile();
   if (!me || !me.is_active) return { error: NextResponse.json({ error: 'Sign in required' }, { status: 401 }) };
-  if (!CALL_ROLES.has(me.role)) return { error: NextResponse.json({ error: 'Not allowed' }, { status: 403 }) };
+  if (!canUseMacCalling(me)) return { error: NextResponse.json({ error: 'Not allowed' }, { status: 403 }) };
   return { me };
 }
 
