@@ -22,6 +22,20 @@ export const metadata: Metadata = {
     'Legacy Builders LA is a father-and-son ADU company. We design, permit and build backyard ADUs across Los Angeles. See your ADU’s starting price.',
   robots: { index: false, follow: false },
   alternates: { canonical: '/lp/legacy-builders' },
+  openGraph: {
+    title: 'Legacy Builders LA · Backyard ADUs',
+    description: 'Father-and-son ADU builders. Pick a floor plan and see your starting price. Licensed & insured, CSLB #1143149.',
+    url: '/lp/legacy-builders',
+    siteName: 'Legacy Builders LA',
+    type: 'website',
+    images: [{ url: '/lp/legacy-builders/og.jpg', width: 1200, height: 630, alt: 'A finished Legacy Builders backyard ADU' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Legacy Builders LA · Backyard ADUs',
+    description: 'Father-and-son ADU builders. Pick a floor plan and see your starting price.',
+    images: ['/lp/legacy-builders/og.jpg'],
+  },
 };
 
 const MODELS = [
