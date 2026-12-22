@@ -149,6 +149,11 @@ export function callBookedText(c: BookedCopy): string {
 }
 
 /** The pick was taken in the meantime (or no longer fits): offer fresh times. */
+/** The text sent when the homeowner moves a booked visit by text (in place of a second "booked" reminder). */
+export function visitMovedText(c: BookedCopy): string {
+  return `Done${hi(c.firstName)}! Your free estimate visit with ${c.who} is now ${c.label}. We'll text the day before to confirm. Need a different time? Just reply R.`;
+}
+
 export function takenText(times: OpenTime[]): string {
   return times.length
     ? `Ah, that time just got taken. I can do ${joinTimes(times)}. Which works?`
