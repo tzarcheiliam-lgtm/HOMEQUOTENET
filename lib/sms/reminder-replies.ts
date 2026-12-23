@@ -4,7 +4,7 @@ import { resolveZones } from '@/lib/ai-calling/timezone';
 import { isValidTimeZone } from '@/lib/availability/time';
 import { note, queue, type Db, type QueueTarget } from './core';
 import { describeWhen } from './reminder-plan';
-import { isConfirmReply, isRescheduleReply, reminderConfig } from './reminder-config';
+import { isAcknowledgment, isConfirmReply, isRescheduleReply, reminderConfig } from './reminder-config';
 import { alertTeam } from './reminders';
 
 /**
@@ -28,7 +28,20 @@ async function lastReminder(db: Db, conversationId: string, kind: string, since:
   const { data } = await db.from('sms_messages').select('reminder_kind,reminder_ref,reminder_step,created_at')
     .eq('conversation_id', conversationId).eq('direction', 'out').not('reminder_kind', 'is', null)
     .gte('created_at', since.toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle();
-  return data && (data as any).reminder_kind === kind ? (data as { reminder_ref: string; reminder_step: string }) : null;
+  return data && (data as any).reminder_kind === kind ? (data as { reminder_ref: string; reminder_step: string; created_at: string }) : null;
+}
+
+/** Reminder steps whose text asks the homeowner to reply YES (only these turn a "yes" into a confirmation). */
+export const ASKS_FOR_YES = ['day_before'] as const;
+
+/**
+ * Did they write anything with real content since our reminder, apart from this message? Then a bare "ok" is not a
+ * confirmation of the time we sent: it may answer what they said ("After 5 PM will be available tomorrow." then "Ok").
+ */
+async function saidMoreSince(db: Db, conversationId: string, since: string, currentId: string | null) {
+  const { data } = await db.from('sms_messages').select('id,body').eq('conversation_id', conversationId).eq('direction', 'in')
+    .gt('created_at', since).order('created_at', { ascending: true }).limit(20);
+  return ((data ?? []) as { id: string; body: string }[]).some((m) => m.id !== currentId && !isAcknowledgment(m.body));
 }
 
 async function markReply(db: Db, kind: 'sales_meeting' | 'home_appointment', ref: string, anchor: string, status: 'confirmed' | 'reschedule', body: string) {
@@ -97,7 +110,7 @@ async function handleRecoveryReply(db: Db, c: Convo, body: string, now: Date): P
   return { handled: true, reason: 'recovery_reply', replied: true };
 }
 
-export async function handleLeadReminderReply(db: Db, c: Convo, body: string, now: Date): Promise<ReminderReplyResult | null> {
+export async function handleLeadReminderReply(db: Db, c: Convo, body: string, now: Date, inboundId: string | null = null): Promise<ReminderReplyResult | null> {
   if (!c.lead_id) return null;
   const confirm = isConfirmReply(body);
   const reschedule = !confirm && isRescheduleReply(body);
@@ -120,6 +133,16 @@ export async function handleLeadReminderReply(db: Db, c: Convo, body: string, no
   const what = call ? 'call' : 'visit';
 
   if (confirm) {
+    // Only a yes to the text that asked for one, once, before the visit starts, and only when it can't be answering
+    // something else they said. Otherwise a bare "ok" / "sounds good" is just stored: no second "you're all set", and
+    // never "see you today at 11:30" at 1 PM.
+    const askedYes = (ASKS_FOR_YES as readonly string[]).includes(recent.reminder_step);
+    const started = now.getTime() >= new Date(appt.scheduled_at).getTime();
+    const { data: done } = await db.from('sms_reminders').select('id').eq('kind', 'home_appointment').eq('ref_id', appt.id)
+      .eq('step', 'confirmed').eq('anchor_at', appt.scheduled_at).limit(1);
+    if (!askedYes || started || (done ?? []).length) return { handled: true, reason: 'reminder_acknowledged' };
+    // They said something else first: a person reads it (the normal flow alerts the team) instead of an automatic yes.
+    if (await saidMoreSince(db, c.id, recent.created_at, inboundId)) return null;
     await markReply(db, 'home_appointment', appt.id, appt.scheduled_at, 'confirmed', body);
     await note(db, c.lead_id, `Confirmed the ${what} ${w.day} at ${w.time} by text.`, { reminder: true });
     await queue(db, c, `You're all set, ${call ? 'talk to you' : 'see you'} ${w.when}. - ${c.sender_name}`, { ai: false });

@@ -11,11 +11,11 @@
  *   the rep in the presenter window, never on the shared screen.
  */
 
-export type TierId = 'starter' | 'managed' | 'pipeline';
+export type TierId = 'managed' | 'pipeline';
 
 export interface Tier {
   id: TierId;
-  /** Small chip above the name ("Get started", "Recommended", "The full system"). */
+  /** Small chip above the name ("Recommended", "With AI caller"). */
   tag: string;
   name: string;
   /** Monthly HomeQuote service fee, USD. */
@@ -43,7 +43,7 @@ export const PRICING_STATUS = {
   note: 'Proposed pricing. Confirm packages and terms before quoting in writing.',
 };
 
-/** The performance credit on Managed Growth and Full Pipeline (owner, 2026-11-04). "Qualified" is agreed with each contractor before launch; full terms live in the agreement. */
+/** The performance credit on both packages (owner, 2026-11-04). "Qualified" is agreed with each contractor before launch; full terms live in the agreement. */
 export const MANAGED_GUARANTEE = {
   qualified: 10,
   days: 90,
@@ -51,31 +51,25 @@ export const MANAGED_GUARANTEE = {
   atAdBudget: 3000,
 };
 
+/** Two packages (owner, 2026-12-23): Managed Growth with everything, and the same plus the AI caller. */
 export const TIERS: Tier[] = [
-  {
-    id: 'starter',
-    tag: 'Get started',
-    name: 'Growth Starter',
-    price: 1500,
-    setup: 500,
-    term: 'month-to-month',
-    adBudget: { min: 1500, max: 3000 },
-    positioning: 'Your marketing system, built and running. Your team works the leads.',
-    includes: ['Ads in your own ad account', 'Landing pages and tracking', 'CRM to track and work your leads', 'Monthly report'],
-    callout: { lead: 'Your system, running.', text: 'No appointment guarantee.' },
-  },
   {
     id: 'managed',
     tag: 'Recommended',
     name: 'Managed Growth',
-    price: 2997,
+    price: 2000,
     setup: 750,
     term: 'month-to-month',
     adBudget: { min: 1500, max: 3000 },
-    positioning: 'We text, qualify and book your leads. You show up and sell.',
-    buildsOn: 'Everything in Growth Starter',
+    positioning: 'Everything, done for you: ads, follow-up and booked appointments. You show up and sell.',
     recommended: true,
-    includes: ['Pixel and Conversions API tracking', 'We text, qualify and book your leads', 'Fresh creative and a strategy call monthly'],
+    includes: [
+      'Ads in your own ad account',
+      'Landing pages, tracking and CRM',
+      'We text, qualify and book your leads',
+      'Fresh creative and a strategy call monthly',
+      'Follow-up on quiet estimates and old leads',
+    ],
     highlight: 'We text, qualify and book your leads',
     callout: {
       lead: `${MANAGED_GUARANTEE.qualified} qualified in ${MANAGED_GUARANTEE.days} days`,
@@ -84,22 +78,22 @@ export const TIERS: Tier[] = [
   },
   {
     id: 'pipeline',
-    tag: 'The full system',
-    name: 'Full Pipeline',
-    price: 4997,
+    tag: 'With AI caller',
+    name: 'Growth + AI Caller',
+    price: 4000,
     setup: 1500,
     term: '3-month minimum',
     adBudget: { min: 1500, max: 3000 },
-    positioning: 'Every lead answered in seconds and every quiet estimate chased.',
+    positioning: 'An AI caller talks to every new lead in seconds, 24/7, and books them.',
     buildsOn: 'Everything in Managed Growth',
     includes: [
-      'AI speed-to-lead, 24/7',
-      'Follow-up on quiet estimates',
-      'Old-lead reactivation and reports',
+      'AI caller rings every new lead in seconds, 24/7',
+      'Real two-way conversations that qualify and book',
+      'Calls back missed and quiet leads',
       `The same ${MANAGED_GUARANTEE.qualified}-in-${MANAGED_GUARANTEE.days} qualified guarantee`,
     ],
-    highlight: `The same ${MANAGED_GUARANTEE.qualified}-in-${MANAGED_GUARANTEE.days} qualified guarantee`,
-    callout: { lead: 'Why the jump:', text: 'AI answers every lead in seconds, 24/7, and chases quiet estimates, so jobs don’t go cold.' },
+    highlight: 'AI caller rings every new lead in seconds, 24/7',
+    callout: { lead: 'Why the jump:', text: 'Every lead gets a real phone conversation within seconds, day or night, before they call the next contractor.' },
   },
 ];
 
@@ -119,9 +113,8 @@ export interface ComparisonGroup {
   rows: ComparisonRow[];
 }
 
-const ALL: TierId[] = ['starter', 'managed', 'pipeline'];
-const T2UP: TierId[] = ['managed', 'pipeline'];
-const T3: TierId[] = ['pipeline'];
+const ALL: TierId[] = ['managed', 'pipeline'];
+const AI: TierId[] = ['pipeline'];
 
 export const COMPARISON: ComparisonGroup[] = [
   {
@@ -136,23 +129,30 @@ export const COMPARISON: ComparisonGroup[] = [
   {
     title: 'We work your leads',
     rows: [
-      { feature: 'Pixel and Conversions API tracking', detail: 'Meta learns which homeowners actually turn into appointments, so your ads find more people like them.', tiers: T2UP },
-      { feature: 'We text, qualify and book your leads', detail: 'Our team follows up with every new homeowner, confirms the project, the address and that the decision makers can be there, and books qualified ones onto your calendar.', tiers: T2UP },
-      { feature: 'Fresh creative every month', detail: 'New ads every month so your campaigns don’t go stale.', tiers: T2UP },
-      { feature: 'Monthly strategy call', detail: 'We review what’s working with you and plan the next month.', tiers: T2UP },
+      { feature: 'Pixel and Conversions API tracking', detail: 'Meta learns which homeowners actually turn into appointments, so your ads find more people like them.', tiers: ALL },
+      { feature: 'We text, qualify and book your leads', detail: 'Our team follows up with every new homeowner, confirms the project, the address and that the decision makers can be there, and books qualified ones onto your calendar.', tiers: ALL },
+      { feature: 'Fresh creative every month', detail: 'New ads every month so your campaigns don’t go stale.', tiers: ALL },
+      { feature: 'Monthly strategy call', detail: 'We review what’s working with you and plan the next month.', tiers: ALL },
       {
         feature: `${MANAGED_GUARANTEE.qualified} qualified in ${MANAGED_GUARANTEE.days} days, or a credit`,
         detail: `At the recommended $${MANAGED_GUARANTEE.atAdBudget.toLocaleString('en-US')}/mo in ads, we deliver ${MANAGED_GUARANTEE.qualified} qualified appointments in ${MANAGED_GUARANTEE.days} days, or credit you $${MANAGED_GUARANTEE.creditPerShort} for each one short. What counts as qualified is agreed with you before launch.`,
-        tiers: T2UP,
+        tiers: ALL,
       },
     ],
   },
   {
     title: 'No lead goes cold',
     rows: [
-      { feature: 'AI speed-to-lead, 24/7', detail: 'Every new lead gets an answer in seconds, day or night, before they call the next contractor.', tiers: T3 },
-      { feature: 'Follow-up on quiet estimates', detail: 'Homeowners who went quiet after an estimate are followed up automatically, so jobs don’t slip away.', tiers: T3 },
-      { feature: 'Old-lead reactivation and reports', detail: 'Older leads are worked again, and you see what came back.', tiers: T3 },
+      { feature: 'Follow-up on quiet estimates', detail: 'Homeowners who went quiet after an estimate are followed up automatically, so jobs don’t slip away.', tiers: ALL },
+      { feature: 'Old-lead reactivation and reports', detail: 'Older leads are worked again, and you see what came back.', tiers: ALL },
+    ],
+  },
+  {
+    title: 'AI caller',
+    rows: [
+      { feature: 'AI caller, 24/7', detail: 'Every new lead gets a phone call within seconds, day or night, before they call the next contractor.', tiers: AI },
+      { feature: 'Real two-way conversations', detail: 'The AI caller talks with the homeowner, answers simple questions, confirms the project and books qualified ones onto your calendar.', tiers: AI },
+      { feature: 'Calls back missed and quiet leads', detail: 'Leads who didn’t answer, or went quiet, get called again automatically.', tiers: AI },
     ],
   },
 ];
@@ -173,7 +173,6 @@ export const PLATFORM_FEATURES: { label: string; live: boolean }[] = [
 
 export const ADD_ONS: { name: string; price: string; detail: string; includedIn?: string }[] = [
   { name: 'Custom branded funnel', price: '$2,000 one-time', detail: 'A funnel designed around your brand and services.' },
-  { name: 'Calling and qualification', price: '$900 / month', detail: 'Add our team texting, qualifying and booking to Growth Starter.', includedIn: 'Included in Managed Growth and Full Pipeline.' },
   { name: 'On-site content shoot', price: '$750 to $1,250', detail: 'We film your crew and finished projects for new ads.' },
   { name: 'Extra ad creatives', price: 'Custom pricing', detail: 'More edited creatives when you want to test faster.' },
 ];
@@ -215,7 +214,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Are appointments guaranteed?',
-    a: `Managed Growth and Full Pipeline are: ${MANAGED_GUARANTEE.qualified} qualified appointments in ${MANAGED_GUARANTEE.days} days, or a $${MANAGED_GUARANTEE.creditPerShort} credit for each one short, at the recommended $${MANAGED_GUARANTEE.atAdBudget.toLocaleString('en-US')}/mo in ads. Growth Starter has no appointment guarantee. Full terms are in your agreement.`,
+    a: `Both packages are: ${MANAGED_GUARANTEE.qualified} qualified appointments in ${MANAGED_GUARANTEE.days} days, or a $${MANAGED_GUARANTEE.creditPerShort} credit for each one short, at the recommended $${MANAGED_GUARANTEE.atAdBudget.toLocaleString('en-US')}/mo in ads. Full terms are in your agreement.`,
   },
   {
     q: 'What counts as a qualified appointment?',
@@ -223,7 +222,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Do I need my own salesperson?',
-    a: 'Someone on your side runs the estimate and closes the job. With Managed Growth we text, qualify and book the homeowners before that.',
+    a: 'Someone on your side runs the estimate and closes the job. In both packages we text, qualify and book the homeowners before that.',
   },
   {
     q: 'Can you work within my service area?',
@@ -246,7 +245,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: 'Is there a contract commitment?',
-    a: 'Growth Starter and Managed Growth are month-to-month. Full Pipeline has a 3-month minimum. Each has a one-time setup fee.',
+    a: 'Managed Growth is month-to-month. Growth + AI Caller has a 3-month minimum. Each has a one-time setup fee.',
     decision: 'Set the cancellation notice period.',
   },
 ];
@@ -322,17 +321,17 @@ export const SLIDES: SlideMeta[] = [
     notes: {
       say: 'This is the HomeQuote CRM. Every lead, call, appointment and document lives here, and you have access from day one.',
       ask: 'What do you use to track leads today?',
-      emphasize: 'Only promise what is marked Live. Full Pipeline’s AI speed-to-lead is still rolling out: confirm it is switched on before promising a start date.',
-      next: 'Now, three ways to work with us.',
+      emphasize: 'Only promise what is marked Live. Confirm the AI caller is switched on for them before promising a start date.',
+      next: 'Now, two ways to work with us.',
     },
   },
   {
     id: 'pricing',
     title: 'Packages',
     notes: {
-      say: 'Three levels. Growth Starter if your team works the leads. Managed Growth if you want us to text, qualify and book them, with 10 qualified in 90 days or a credit. Full Pipeline adds AI answering every lead 24/7 and chasing quiet estimates, with the same guarantee.',
+      say: 'Two packages. Managed Growth is everything: ads, we text, qualify and book your leads and chase quiet estimates, with 10 qualified in 90 days or a credit. Growth + AI Caller adds an AI that calls every new lead within seconds, 24/7, and has a real conversation with them.',
       ask: 'Who would call your leads if we sent them to you tomorrow?',
-      emphasize: 'Steer to Managed Growth. Point to the all-in line so there are no surprises: fee plus ads, setup is one-time.',
+      emphasize: 'Lead with Managed Growth. Offer the AI caller to anyone who loses leads to slow callbacks. Point to the all-in line: fee plus ads, setup is one-time.',
       next: 'Let me show exactly what changes between them.',
     },
   },
@@ -340,10 +339,10 @@ export const SLIDES: SlideMeta[] = [
     id: 'compare',
     title: 'Package comparison',
     notes: {
-      say: 'The big jump is from Growth Starter to Managed Growth: we take over texting, qualifying and booking, and we back it with the 10-in-90 credit.',
-      ask: 'How many hours a week does someone spend chasing leads right now?',
-      emphasize: 'Open a row to explain it. Keep the focus on the middle column.',
-      next: 'Here is why that middle column matters.',
+      say: 'Managed Growth already has everything. The only difference is the AI caller: every lead gets a phone conversation within seconds, day or night.',
+      ask: 'How fast does a new lead get a call today, and what happens at night or on weekends?',
+      emphasize: 'Open a row to explain it. Use "Show what the AI caller adds" to isolate the difference.',
+      next: 'Here is why booked appointments matter.',
     },
   },
   {

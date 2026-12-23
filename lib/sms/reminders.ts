@@ -73,6 +73,27 @@ export async function alertTeam(db: Db, extraUserIds: (string | null | undefined
   if (ids.length) await sendPushNotification({ userIds: ids, type: 'workflow_alert', title: a.title, body: a.body, url: a.url, db }).catch(() => undefined);
 }
 
+/** Live appointments closer together than this, on one lead, are treated as one booking made twice. */
+export const DOUBLE_BOOKING_WINDOW_MS = 48 * 3_600_000;
+
+/**
+ * Appointments that a newer live appointment on the same lead replaced without the old one being cancelled (a person
+ * booked a second time over the assistant's booking, say). Pure. Only open appointments count; the newest by creation
+ * wins; appointments far apart (a follow-up visit next week) are both kept.
+ */
+export function supersededAppointments(list: { id: string; status: string; scheduledAt: string; createdAt: string; leadId: string | null }[]): Set<string> {
+  const out = new Set<string>();
+  const open = list.filter((a) => a.leadId && OPEN_HOME.includes(a.status));
+  for (const a of open) {
+    const t = new Date(a.scheduledAt).getTime();
+    const newer = open.some((b) => b.id !== a.id && b.leadId === a.leadId
+      && Math.abs(new Date(b.scheduledAt).getTime() - t) < DOUBLE_BOOKING_WINDOW_MS
+      && (new Date(b.createdAt).getTime() > new Date(a.createdAt).getTime() || (b.createdAt === a.createdAt && b.id > a.id)));
+    if (newer) out.add(a.id);
+  }
+  return out;
+}
+
 export async function loadReminderConfig(db: Db): Promise<ReminderConfig | null> {
   const { data, error } = await db.from('sms_settings').select('reminder_config').eq('id', true).maybeSingle();
   if (error) return null; // migration 0068 not applied yet
@@ -208,7 +229,14 @@ export async function runTextReminders(db: Db, deps: ReminderDeps = {}): Promise
       ? await db.from('sms_messages').select('lead_id').eq('direction', 'in').in('lead_id', consentIds).limit(5000)
       : { data: [] };
     const textedBack = new Set(((replied ?? []) as any[]).map((m) => m.lead_id));
+    const superseded = supersededAppointments(list.map((a) => ({
+      id: a.id, status: a.status, scheduledAt: a.scheduled_at, createdAt: a.created_at,
+      leadId: (a.assignment_id ? (assignById.get(a.assignment_id) as any)?.lead_id : null) ?? a.lead_id ?? null,
+    })));
     for (const a of list) {
+      // Two live visits for one lead a day or two apart is a double booking, not two visits: remind only the newest,
+      // or the homeowner gets "tomorrow at 9" and "tomorrow at 11" in the same minute (Jim, Pool Masters, Dec 2026).
+      if (superseded.has(a.id)) continue;
       const as = a.assignment_id ? (assignById.get(a.assignment_id) as any) : null;
       const leadId = as?.lead_id ?? a.lead_id ?? null;
       const lead = leadId ? (leadById.get(leadId) as any) : null;

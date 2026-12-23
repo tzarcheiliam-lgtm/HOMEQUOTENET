@@ -144,5 +144,16 @@ const CONFIRM = /^(y|ya|yes|yep|yeah|yup|confirm|confirmed|ok|okay|k|sure|sounds
 const RESCHEDULE = /^(r|resched|reschedule|re-schedule|can'?t make it|cant make it|need (to|a) (reschedule|new time|different time)|different time|new time|change (the )?time|move it)[.! ]*$/i;
 /** A short "yes" to a reminder. */
 export const isConfirmReply = (body: string) => CONFIRM.test(body.trim());
+/** An iPhone reaction ("Liked “…”", "Loved “…”") arriving as a text. */
+const TAPBACK = /^(liked|loved|disliked|laughed at|emphasi[sz]ed|questioned|reacted [^ ]+ to) [“"]/i;
+const THANKS = /^(thanks?|thank you|thx|ty|tysm|thanks? so much|great,? thanks?|ok,? thanks?|okay,? thanks?|cool|got it|gracias|👌|🙏|😊|🙂)[.! ]*$/i;
+/**
+ * Nothing to answer: a plain yes/ok/thanks, an emoji or an iPhone reaction. Used so a person is not alerted (and no
+ * "you're all set" is sent) for every "👍"; anything with real content still reaches a person.
+ */
+export const isAcknowledgment = (body: string) => {
+  const t = body.trim();
+  return isConfirmReply(t) || THANKS.test(t) || TAPBACK.test(t);
+};
 /** A short "need to reschedule" to a reminder (a longer message is passed on as-is). */
 export const isRescheduleReply = (body: string) => RESCHEDULE.test(body.trim()) || /\b(reschedule|can'?t make it|cant make it)\b/i.test(body);

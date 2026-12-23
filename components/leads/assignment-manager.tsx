@@ -100,6 +100,7 @@ function ScheduleAppointmentForm({
     undefined
   );
   const [when, setWhen] = useState('');
+  const [location, setLocation] = useState('');
   const [conflict, setConflict] = useState<string | null>(null);
 
   // Staff see right away if the picked time clashes with the contractor's availability.
@@ -124,7 +125,7 @@ function ScheduleAppointmentForm({
       <input type="hidden" name="lead_id" value={leadId} />
       <input type="hidden" name="assignment_id" value={assignmentId} />
       <Input name="scheduled_at" type="datetime-local" className="w-auto" value={when} onChange={(e) => setWhen(e.target.value)} />
-      <Input name="location" placeholder="Location" className="w-40" />
+      <Input name="location" placeholder="Location" className="w-40" value={location} onChange={(e) => setLocation(e.target.value)} />
       <Select name="booked_via" aria-label="How was it booked?" defaultValue="" className="w-44">
         <option value="">How booked? (optional)</option>
         <option value="phone_call">By phone call</option>
@@ -145,8 +146,22 @@ function ScheduleAppointmentForm({
           </label>
         </div>
       )}
-      {state?.error && (
-        <p className="w-full text-sm text-destructive">{state.error}</p>
+      {state?.existingAppointment ? (
+        <fieldset className="w-full space-y-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900" role="alert">
+          <legend className="sr-only">An appointment already exists</legend>
+          <p>This lead already has an appointment on {state.existingAppointment}.</p>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="existing_appointment" value="replace" defaultChecked />
+            Replace it (cancels {state.existingAppointment}, so the homeowner only gets reminders for the new time)
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="existing_appointment" value="keep" />
+            Keep both (a second, separate visit)
+          </label>
+          <p className="text-xs">Pick one, then click Schedule appointment again.</p>
+        </fieldset>
+      ) : (
+        state?.error && <p className="w-full text-sm text-destructive">{state.error}</p>
       )}
     </form>
   );

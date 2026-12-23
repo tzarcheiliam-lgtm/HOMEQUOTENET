@@ -2,13 +2,17 @@ import 'server-only';
 export { DEFAULT_SETTINGS, loadSettings, type SmsSettings } from './core';
 import { normalizeUsPhone } from '@/lib/ai-calling/phone';
 import { nextEligible, resolveZones } from '@/lib/ai-calling/timezone';
-import { runSmsAgent, type AgentInput, type AgentResult, type OpenTimesForAgent, type SmsTurn } from './agent';
-import { AWAIT_BOOKING_STEP, callBookedText, takenText, threeSpread, visitBookedText, type OpenTime } from './scheduling';
-import { bookCall, bookVisit, loadBookingOptions, NO_OPTIONS, noteBooked, type BookingOptions, type CallOption, type VisitOption } from './scheduling.server';
+import { BUSINESS_TZ, runSmsAgent, type AgentInput, type AgentResult, type OpenTimesForAgent, type SmsTurn } from './agent';
+import { AWAIT_BOOKING_STEP, callBookedText, slotLabel, takenText, threeSpread, visitBookedText, visitMovedText, type OpenTime } from './scheduling';
+import { bookCall, bookVisit, loadBookingOptions, loadRescheduleTimes, NO_OPTIONS, noteBooked, type BookingOptions, type CallOption, type VisitOption } from './scheduling.server';
+import { runBookedAgent, type BookedInput, type BookedResult } from './booked-agent';
+import { supersededAppointments } from './reminders';
 import type { Alert } from './health';
 import { notifyAdmins } from './health-notify';
 import { DEFAULT_ZONES, MAX_AI_TURNS } from './config';
 import { handleLeadReminderReply, handleProspectReply } from './reminder-replies';
+import { isAcknowledgment } from './reminder-config';
+import { alertTeam } from './reminders';
 import { isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, type Db, type VoiceSource } from './core';
 import { isClearYes, VOICE_NOTE_BUCKET, VOICE_NOTE_HISTORY, voiceLinkLine, voiceOfferMessage } from './voice-note';
 import { signVisitGrant, visitUrl } from './visit-link';
@@ -195,6 +199,10 @@ export interface InboundDeps {
   agent?: (input: AgentInput) => Promise<AgentResult>; now?: () => Date; aiConfigured?: boolean; notify?: (alert: Alert) => Promise<void>;
   /** Open times to offer (default: the contractor's visit availability and the lead's booking calendar). */
   booking?: (c: { id: string; lead_id: string; sender_name: string; contractor_id?: string | null }, now: Date) => Promise<BookingOptions>;
+  /** The assistant after a visit is booked (default: runBookedAgent). */
+  bookedAgent?: (input: BookedInput) => Promise<BookedResult>;
+  /** New times for moving a booked visit (default: loadRescheduleTimes). */
+  moveTimes?: (appt: { assignmentId: string; scheduledAt: string }, senderName: string, now: Date) => Promise<VisitOption | null>;
 }
 
 /**
@@ -262,7 +270,8 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
   await emitReplyEvent(db, lead, (inRow as { id: string } | null)?.id ?? null, now);
   if (isHelp(body)) { await queue(db, c, helpReply(c.sender_name), { ai: false }); return { handled: true, replied: true }; }
   // "YES" / "R" to an appointment reminder.
-  const reminderReply = await handleLeadReminderReply(db, c, body, now);
+  const inboundId = (inRow as { id: string } | null)?.id ?? null;
+  const reminderReply = await handleLeadReminderReply(db, c, body, now, inboundId);
   if (reminderReply) return reminderReply;
   // A person owns this conversation now: store the message, flag it, no AI reply.
   // A workflow started this conversation and is handling replies itself (the assistant was not asked to take over).
@@ -272,11 +281,173 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
     await db.from('sms_conversations').update({ status: 'active', updated_at: now.toISOString() }).eq('id', c.id);
     c.status = lead.status = 'active';
   }
+  // Booked by text (or by staff) and handed off: the assistant keeps answering about the visit. A conversation a
+  // person took over ("paused") never comes here.
+  if (c.status === 'handoff') {
+    const booked = await replyAfterBooking(db, lead, body, deps, now);
+    if (booked) return booked;
+  }
   if (c.status !== 'active') {
     await note(db, c.lead_id, `New text from the lead: “${body.slice(0, 300)}”`, { needs_attention: true });
+    // Nobody automatic answers here, so a person has to know: before this, the text only landed on the lead's timeline
+    // and things like "nobody showed up" or a new address went unseen.
+    await alertUnanswered(db, c, body, inboundId);
     return { handled: true, reason: `status_${c.status}` };
   }
   return replyWithAgent(db, lead, deps, now);
+}
+
+/** "￼" is how a photo or file arrives through the Mac bridge. */
+const ATTACHMENT_ONLY = /^[\s\uFFFC]+$/;
+/** One alert per burst: they often send three texts in a row. */
+export const UNANSWERED_ALERT_QUIET_MS = 15 * 60_000;
+
+/**
+ * Push to the admins when a homeowner texts and no automatic reply will go out (a person owns the conversation).
+ * Skips plain "ok" / "thanks" / reactions, and texts that follow one they were already alerted about in the last
+ * 15 minutes. Best effort: never affects the conversation.
+ */
+export async function alertUnanswered(db: Db, c: { id: string; lead_id: string | null }, body: string, inboundId: string | null) {
+  try {
+    if (!c.lead_id || isAcknowledgment(body)) return;
+    const since = new Date(Date.now() - UNANSWERED_ALERT_QUIET_MS).toISOString();
+    const { data: recent } = await db.from('sms_messages').select('id,body').eq('conversation_id', c.id).eq('direction', 'in')
+      .gte('created_at', since).order('created_at', { ascending: false }).limit(10);
+    if (((recent ?? []) as { id: string; body: string }[]).some((m) => m.id !== inboundId && !isAcknowledgment(m.body))) return;
+    const { data: lead } = await db.from('leads').select('first_name,last_name').eq('id', c.lead_id).maybeSingle();
+    const name = [(lead as { first_name?: string | null } | null)?.first_name, (lead as { last_name?: string | null } | null)?.last_name].filter(Boolean).join(' ') || 'A homeowner';
+    const text = ATTACHMENT_ONLY.test(body) ? '(sent a photo or file)' : `“${body.replace(/\uFFFC/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)}”`;
+    await alertTeam(db, [], { title: `Text from ${name}`.slice(0, 80), body: `${text} Reply from the Mac or the lead page.`, url: `/app/leads/${c.lead_id}` });
+  } catch { /* the alert is a courtesy */ }
+}
+
+type LiveVisit = { id: string; assignment_id: string; scheduled_at: string; location: string | null; contractor_id: string };
+/** How long after the start a visit still counts as "the visit" (so "I'm here waiting" reaches the assistant). */
+const VISIT_GRACE_MS = 3 * 3_600_000;
+
+/** The open on-site visit this lead's texts are about (the newest booking wins over a double booking), or null. */
+export async function liveVisitFor(db: Db, leadId: string, now: Date): Promise<LiveVisit | null> {
+  const { data: asg } = await db.from('lead_assignments').select('id,contractor_id').eq('lead_id', leadId);
+  const byId = new Map(((asg ?? []) as { id: string; contractor_id: string }[]).map((a) => [a.id, a]));
+  if (!byId.size) return null;
+  const { data } = await db.from('appointments').select('id,assignment_id,scheduled_at,location,status,created_at')
+    .in('assignment_id', [...byId.keys()]).in('status', ['scheduled', 'rescheduled'])
+    .gte('scheduled_at', new Date(now.getTime() - VISIT_GRACE_MS).toISOString()).order('scheduled_at', { ascending: true }).limit(10);
+  const rows = ((data ?? []) as { id: string; assignment_id: string; scheduled_at: string | null; location: string | null; status: string; created_at: string }[]).filter((a) => a.scheduled_at);
+  const gone = supersededAppointments(rows.map((a) => ({ id: a.id, status: a.status, scheduledAt: a.scheduled_at!, createdAt: a.created_at, leadId })));
+  const a = rows.find((r) => !gone.has(r.id));
+  return a ? { id: a.id, assignment_id: a.assignment_id, scheduled_at: a.scheduled_at!, location: a.location, contractor_id: byId.get(a.assignment_id)!.contractor_id } : null;
+}
+
+/**
+ * After a visit is booked: the assistant answers (lib/sms/booked-agent.ts). It saves a texted address to the lead and
+ * the visit, moves the visit to another real open time they accept, and hands anything else to a person (status
+ * "paused", a needs-attention note and a push; "urgent" for no-shows and complaints). Returns null when it doesn't
+ * apply or can't run (no live visit, texting off, limits, no AI key, the model failed): the caller then stores the text
+ * and alerts a person, as before.
+ */
+async function replyAfterBooking(db: Db, c: { id: string; lead_id: string; sender_name: string; ai_turns: number }, body: string, deps: InboundDeps, now: Date): Promise<InboundResult | null> {
+  const settings = await loadSettings(db);
+  if (!isLive(settings)) return null;
+  const aiOn = deps.aiConfigured ?? !!process.env.ANTHROPIC_API_KEY?.trim();
+  if (!aiOn && !deps.bookedAgent) return null;
+  const visit = await liveVisitFor(db, c.lead_id, now).catch(() => null);
+  if (!visit) return null;
+  if (isAcknowledgment(body)) return { handled: true, reason: 'booked_ack' };
+  if (c.ai_turns >= (settings.max_ai_turns ?? MAX_AI_TURNS) + 10) return null; // a long back-and-forth after booking: a person
+  if ((await sentToday(db)) >= settings.daily_cap) return null;
+  if ((await aiRepliesToday(db)) >= (settings.max_ai_replies_per_day ?? 150)) return null;
+
+  const [{ data: msgs }, { data: leadRow }, { data: co }] = await Promise.all([
+    db.from('sms_messages').select('direction,body,status').eq('conversation_id', c.id).order('created_at', { ascending: true }).limit(60),
+    db.from('leads').select('first_name,last_name,address,city,zip,state,source,answers').eq('id', c.lead_id).maybeSingle(),
+    db.from('contractors').select('name,texting_sender_name').eq('id', visit.contractor_id).maybeSingle(),
+  ]);
+  const lead = (leadRow ?? {}) as { first_name?: string | null; last_name?: string | null; address?: string | null; city?: string | null; zip?: string | null; state?: string | null; source?: string | null; answers?: Record<string, string> | null };
+  const name = [lead.first_name, lead.last_name].filter(Boolean).join(' ') || 'A homeowner';
+  const who = ((co as { texting_sender_name?: string | null; name?: string } | null)?.texting_sender_name?.trim() || (co as { name?: string } | null)?.name || c.sender_name).slice(0, 60);
+  const move = await (deps.moveTimes ?? ((a, s, n) => loadRescheduleTimes(db, a, s, n)))({ assignmentId: visit.assignment_id, scheduledAt: visit.scheduled_at }, c.sender_name, now).catch(() => null);
+  const tz = move?.timeZone ?? resolveZones({ state: lead.state ?? null, zip: lead.zip ?? null })?.[0] ?? BUSINESS_TZ;
+  // Ids the assistant sees for moving (r1…), mapped back to the real open times.
+  const moveTimes = (move?.times ?? []).map((t, i) => ({ id: `r${i + 1}`, time: t }));
+  const startMs = Date.parse(visit.scheduled_at);
+  const address = visit.location?.trim() || [lead.address, lead.city, lead.zip].filter((x) => x && String(x).trim()).join(', ') || null;
+  const history: SmsTurn[] = ((msgs ?? []) as { direction: string; body: string; status: string }[])
+    .filter((m) => m.direction === 'in' || ['sent', 'queued', 'sending'].includes(m.status))
+    .map((m) => ({ role: m.direction === 'in' ? 'lead' : 'us', text: m.body }));
+  const project = lead.source === 'meta' && lead.answers ? metaProject(lead.answers) : null;
+
+  let result: BookedResult;
+  try {
+    result = await (deps.bookedAgent ?? runBookedAgent)({
+      senderName: c.sender_name, firstName: lead.first_name ?? null, project,
+      visit: { label: slotLabel(startMs, tz), with: who, address: address && /\d/.test(address) ? address : null, started: now.getTime() >= startMs },
+      moveTimes: moveTimes.map((m) => ({ id: m.id, label: m.time.label })),
+      history, clock: { now, timeZone: tz }, extraInstructions: settings.bot_extra_instructions ?? null,
+    });
+  } catch {
+    return null;
+  }
+  const pause = () => new Date(now.getTime() + 4000 + Math.floor(Math.random() * 6000));
+  const turns = { ai_turns: c.ai_turns + 1, summary: result.summary, updated_at: now.toISOString() };
+  const url = `/app/leads/${c.lead_id}`;
+
+  if (result.address?.trim()) await saveTextedAddress(db, c.lead_id, visit, lead, result.address.trim(), name);
+
+  const picked = result.move_to ? moveTimes.find((m) => m.id === result.move_to)?.time : undefined;
+  if (picked && move) {
+    const outcome = await bookVisit(db, move, picked, c.lead_id, now, 'Moved by the homeowner over text with the texting assistant.');
+    if (outcome.ok) {
+      await db.from('appointments').update({ status: 'cancelled', cancelled_at: now.toISOString(), cancel_reason: 'Moved by the homeowner over text' }).eq('id', visit.id);
+      await db.from('appointments').update({ rescheduled_from_id: visit.id, ...(visit.location ? { location: visit.location } : {}) }).eq('id', outcome.appointmentId);
+      const msgId = await queue(db, c, finalizeOutbound(visitMovedText({ firstName: lead.first_name ?? null, label: picked.label, who })), { ai: true, sendAfter: pause(), reminder: { kind: 'home_appointment', ref: outcome.appointmentId, step: 'booked' } });
+      await db.from('sms_reminders').insert({ kind: 'home_appointment', ref_id: outcome.appointmentId, step: 'booked', anchor_at: outcome.startsAt, status: 'queued', message_id: msgId ?? null, detail: 'Moved by text: confirmation sent by the texting assistant.' });
+      await db.from('sms_conversations').update(turns).eq('id', c.id);
+      const was = slotLabel(startMs, tz);
+      await note(db, c.lead_id, `Moved the free estimate visit by text: ${was} → ${picked.label} with ${who}.`, { booked_by_text: true });
+      await alertTeam(db, [], { title: `Visit moved: ${name}`.slice(0, 80), body: `${name} moved their visit with ${who} from ${was} to ${picked.label} by text. Let ${who} know.`, url });
+      return { handled: true, replied: true, reason: 'visit_moved' };
+    }
+    if (outcome.reason === 'taken') {
+      const fresh = await (deps.moveTimes ?? ((a, s, n) => loadRescheduleTimes(db, a, s, n)))({ assignmentId: visit.assignment_id, scheduledAt: visit.scheduled_at }, c.sender_name, now).catch(() => null);
+      const times = fresh ? threeSpread(fresh.times.filter((t) => t.startMs !== picked.startMs), fresh.timeZone) : [];
+      if (times.length) {
+        await queue(db, c, finalizeOutbound(takenText(times)), { ai: true, sendAfter: pause() });
+        await db.from('sms_conversations').update(turns).eq('id', c.id);
+        return { handled: true, replied: true, reason: 'move_taken' };
+      }
+    }
+    result = { ...result, message: "Got it! Someone from the team will text you shortly to lock in the new time.", handoff: true, handoff_reason: `They want to move the visit to ${picked.label} and it could not be done automatically.` };
+  }
+
+  if (result.message) await queue(db, c, result.message, { ai: true, sendAfter: pause() });
+  if (result.handoff) {
+    await db.from('sms_conversations').update({ ...turns, status: 'paused' }).eq('id', c.id);
+    const why = result.handoff_reason?.trim() || result.summary;
+    await note(db, c.lead_id, `${result.urgent ? 'URGENT: ' : ''}Text conversation needs a person (after booking): ${why} Their text: “${body.slice(0, 200)}”`, { needs_attention: true });
+    await alertTeam(db, [], {
+      title: `${result.urgent ? 'Urgent' : 'Needs you'}: ${name}`.slice(0, 80),
+      body: `“${body.replace(/\s+/g, ' ').slice(0, 120)}” ${why.slice(0, 120)}`.trim(),
+      url,
+    });
+    return { handled: true, replied: !!result.message, reason: result.urgent ? 'booked_urgent' : 'booked_handoff' };
+  }
+  await db.from('sms_conversations').update(turns).eq('id', c.id);
+  return { handled: true, replied: !!result.message, reason: result.message ? 'booked_reply' : 'booked_ack' };
+}
+
+/** A street address texted in: onto the visit (always) and the lead (when it has none), with a note and a push. */
+async function saveTextedAddress(db: Db, leadId: string, visit: LiveVisit, lead: { address?: string | null; zip?: string | null }, address: string, name: string) {
+  const clean = address.replace(/\s+/g, ' ').slice(0, 200);
+  await db.from('appointments').update({ location: clean }).eq('id', visit.id);
+  const zip = clean.match(/\b(\d{5})(?:-\d{4})?\s*$/)?.[1];
+  const leadUpdate: Record<string, string> = {};
+  if (!lead.address?.trim()) leadUpdate.address = clean;
+  if (!lead.zip?.trim() && zip) leadUpdate.zip = zip;
+  if (Object.keys(leadUpdate).length) await db.from('leads').update(leadUpdate).eq('id', leadId);
+  visit.location = clean;
+  await note(db, leadId, `Address texted in for the visit: ${clean}`);
+  await alertTeam(db, [], { title: `Address from ${name}`.slice(0, 80), body: clean, url: `/app/leads/${leadId}` });
 }
 
 async function closedByFollowUps(db: Db, conversationId: string) {
@@ -482,7 +653,7 @@ async function replyWithAgent(db: Db, c: { id: string; lead_id: string; sender_n
 
   const [{ data: msgs }, { data: lead }, { data: session }] = await Promise.all([
     db.from('sms_messages').select('direction,body,status,created_at,attachment_path').eq('conversation_id', c.id).order('created_at', { ascending: true }).limit(60),
-    db.from('leads').select('first_name,source,answers').eq('id', c.lead_id).maybeSingle(),
+    db.from('leads').select('first_name,source,answers,state,zip').eq('id', c.lead_id).maybeSingle(),
     db.from('funnel_sessions').select('answers,config_snapshot,qualified').eq('lead_id', c.lead_id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
   const snap = (session?.config_snapshot ?? {}) as Snapshot;
@@ -515,6 +686,8 @@ async function replyWithAgent(db: Db, c: { id: string; lead_id: string; sender_n
     result = await (deps.agent ?? runSmsAgent)({
       senderName: c.sender_name, firstName, project,
       extraInstructions, openTimes: forAgent(options), voiceOffer,
+      // One zone for the whole conversation: the one the offered times are written in, else the homeowner's.
+      clock: { now, timeZone: options.visit?.timeZone ?? options.call?.timeZone ?? resolveZones({ state: lead?.state as string | null, zip: lead?.zip as string | null })?.[0] ?? BUSINESS_TZ },
       known: metaAnswers ?? readAnswers((session?.answers ?? {}) as Record<string, unknown>, snap), formQualified: (session?.qualified as boolean | null) ?? null, history,
     });
   } catch {
