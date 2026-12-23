@@ -75,7 +75,7 @@ const noMoves = async () => null;
 describe('after a visit is booked, the assistant keeps listening', () => {
   it('a texted address goes onto the visit and the lead, with a thanks and a push', async () => {
     const v = await booked();
-    const agent = vi.fn(async (input: BookedInput) => (void input, reply({ message: 'got it, thanks! see you wed at 12', address: '13332 Sunflower ct Moreno Valley Ca 92553' }));
+    const agent = vi.fn(async (input: BookedInput) => (void input, reply({ message: 'got it, thanks! see you wed at 12', address: '13332 Sunflower ct Moreno Valley Ca 92553' })));
     const r = await say(v.phone, '13332 Sunflower ct Moreno Valley Ca 92553', { bookedAgent: agent, moveTimes: noMoves });
     expect(r.reason).toBe('booked_reply');
     expect(agent.mock.calls[0][0].visit).toMatchObject({ label: 'Wed, Dec 23 at 12:00 PM', with: 'Pool Masters LA', address: null, started: false });

@@ -81,8 +81,8 @@ export function PricingSlide() {
   const { tier, setTier } = useDeck();
   return (
     <Slide tone="mist">
-      <Heading className="max-w-none">Three ways to grow your remodeling work.</Heading>
-      <div className="mt-10 grid flex-1 grid-cols-3 gap-6 pb-[52px]">
+      <Heading className="max-w-none">Two ways to grow your remodeling work.</Heading>
+      <div className="mx-auto mt-10 grid w-full max-w-[1200px] flex-1 grid-cols-2 gap-8 pb-[52px]">
         {TIERS.map((t) => (
           <TierCard key={t.id} t={t} selected={tier === t.id} onSelect={() => setTier(t.id)} />
         ))}
@@ -101,7 +101,7 @@ export function CompareSlide() {
   const [open, setOpen] = useState<string | null>(null);
   const [focusUpgrade, setFocusUpgrade] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  /** Turning the highlight on scrolls the rows Managed Growth adds into view. */
+  /** Turning the highlight on scrolls the rows the AI caller adds into view. */
   const toggleUpgrade = () => {
     const on = !focusUpgrade;
     setFocusUpgrade(on);
@@ -126,7 +126,7 @@ export function CompareSlide() {
             focusUpgrade ? 'border-[var(--pd-blue)] bg-[var(--pd-blue)] text-white' : 'border-[var(--pd-line)] text-[var(--pd-navy)] hover:bg-[var(--pd-mist)]'
           )}
         >
-          {focusUpgrade ? 'Showing what Managed Growth adds' : 'Show what Managed Growth adds'}
+          {focusUpgrade ? 'Showing what the AI caller adds' : 'Show what the AI caller adds'}
         </button>
       </div>
 
@@ -147,13 +147,13 @@ export function CompareSlide() {
           </thead>
           {COMPARISON.map((g) => (
             <tbody key={g.title}>
-              <tr data-upgrade-group={g.rows.some((r) => r.tiers.includes('managed') && !r.tiers.includes('starter')) ? '' : undefined}>
-                <th colSpan={4} className="bg-[var(--pd-mist)] px-6 py-2.5 text-[14px] font-semibold text-[var(--pd-slate)]">{g.title}</th>
+              <tr data-upgrade-group={g.rows.some((r) => !r.tiers.includes('managed')) ? '' : undefined}>
+                <th colSpan={TIERS.length + 1} className="bg-[var(--pd-mist)] px-6 py-2.5 text-[14px] font-semibold text-[var(--pd-slate)]">{g.title}</th>
               </tr>
               {g.rows.map((r) => {
                 const key = `${g.title}:${r.feature}`;
                 const isOpen = open === key;
-                const addedByT2 = r.tiers.includes('managed') && !r.tiers.includes('starter');
+                const addedByT2 = !r.tiers.includes('managed');
                 const dim = focusUpgrade && !addedByT2;
                 return (
                   <tr key={key} className={cn('border-t border-[var(--pd-line)] align-top transition-opacity', dim && 'opacity-30')}>
@@ -283,7 +283,7 @@ const fmt = (n: number, d = 1) => new Intl.NumberFormat('en-US', { maximumFracti
 export function RoiSlide() {
   const { tier, setTier } = useDeck();
   const [v, setV] = useState<Record<Field, number>>({ ...ROI_EXAMPLE });
-  const pkg = TIERS.find((t) => t.id === tier) ?? TIERS[1];
+  const pkg = TIERS.find((t) => t.id === tier) ?? TIERS.find((t) => t.recommended) ?? TIERS[0];
   const r = useMemo(() => calculateRoi({ ...v, packageCost: pkg.price }), [v, pkg.price]);
   const set = (k: Field, raw: string) => {
     const n = Number(raw.replace(/[^0-9.]/g, ''));
@@ -303,7 +303,7 @@ export function RoiSlide() {
         <div className="flex flex-col gap-4">
           <div>
             <p className="mb-2 text-[15px] font-semibold text-[var(--pd-slate)]">HomeQuote package</p>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="HomeQuote package">
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="HomeQuote package">
               {TIERS.map((t) => (
                 <button
                   key={t.id}
