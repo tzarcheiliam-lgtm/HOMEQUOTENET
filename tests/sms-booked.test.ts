@@ -112,7 +112,7 @@ describe('after a visit is booked, the assistant keeps listening', () => {
     expect(new Date(appts[1].scheduled_at).toISOString()).toBe('2026-12-24T17:00:00.000Z');
     expect(appts[1].rescheduled_from_id).toBe(v.appt);
     const out = await outTexts(v.convo);
-    expect(out.at(-1)).toMatchObject({ reminder_step: 'booked', body: "Done Vikki! Your free estimate visit with Pool Masters LA is now Thu, Dec 24 at 9:00 AM. We'll text the day before to confirm. Need a different time? Just reply R." });
+    expect(out.at(-1)).toMatchObject({ reminder_step: 'booked', body: "Done Vikki, I moved it. Your free estimate with Pool Masters LA is now Thu, Dec 24 at 9:00 AM. I'll text you the day before. If anything else comes up, just text me here." });
     expect(out.some((m) => m.body === 'done, moving it now')).toBe(false);
     expect(push.mock.calls.map((c) => c[0].title)).toContain('Visit moved: Vikki Torrez');
   });

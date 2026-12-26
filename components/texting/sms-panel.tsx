@@ -10,7 +10,7 @@ export async function SmsPanel({ leadId, className }: { leadId: string; classNam
   if (!c) return null;
   // attachment_path arrives with migration 0078; before it, read the thread without it.
   const thread = (cols: string) => db.from('sms_messages').select(cols).eq('conversation_id', c.id).order('created_at', { ascending: true }).limit(100);
-  const full = await thread('id,direction,body,status,ai,created_at,error,attachment_path');
+  const full = await thread('id,direction,body,status,ai,created_at,error,attachment_path,claimed_at,external_guid');
   const { data: msgs } = full.error ? await thread('id,direction,body,status,ai,created_at,error') : full;
   return (
     <Card id="texts" className={`scroll-mt-20 ${className ?? ''}`}>

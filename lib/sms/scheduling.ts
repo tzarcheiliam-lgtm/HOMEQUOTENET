@@ -12,6 +12,7 @@
  * Pure (no I/O): picking what to offer, the lines the assistant sees, and the
  * texts sent after a booking.
  */
+import { signingTexter } from './rules';
 import { formatTime } from '@/lib/booking/format';
 
 export type BookingKind = 'visit' | 'call';
@@ -135,7 +136,7 @@ const hi = (name: string | null) => (name?.trim() ? ` ${name.trim().split(/\s+/)
 
 /** The text sent the moment a visit is booked (in place of the automatic "you're booked" reminder text). */
 export function visitBookedText(c: BookedCopy): string {
-  return `You're all set${hi(c.firstName)}! Free estimate visit with ${c.who} on ${c.label}. We'll text the day before to confirm. Need a different time? Just reply R.`;
+  return `Perfect, you're all set${hi(c.firstName)}! Your free estimate with ${c.who} is ${c.label}. I'll text you the day before. If anything comes up, just text me here.`;
 }
 
 /** The text sent the moment a call is booked (in place of the booking system's own confirmation text). */
@@ -145,19 +146,19 @@ export function callBookedText(c: BookedCopy): string {
   const caller = c.callerFirstName?.trim() || 'We';
   const from = c.fromPhone ? ` from ${c.fromPhone}` : '';
   const verb = caller === 'We' ? "We'll call you" : `${caller} will call you`;
-  return `You're booked${hi(c.firstName)}: a ${length} with ${c.who}, ${c.label}. ${verb} at this number${from}. Need a different time? Just reply R.`;
+  return `You're booked${hi(c.firstName)}: a ${length} with ${c.who}, ${c.label}. ${verb} at this number${from}. If anything comes up, just text me here.`;
 }
 
 /** The pick was taken in the meantime (or no longer fits): offer fresh times. */
 /** The text sent when the homeowner moves a booked visit by text (in place of a second "booked" reminder). */
 export function visitMovedText(c: BookedCopy): string {
-  return `Done${hi(c.firstName)}! Your free estimate visit with ${c.who} is now ${c.label}. We'll text the day before to confirm. Need a different time? Just reply R.`;
+  return `Done${hi(c.firstName)}, I moved it. Your free estimate with ${c.who} is now ${c.label}. I'll text you the day before. If anything else comes up, just text me here.`;
 }
 
 export function takenText(times: OpenTime[]): string {
   return times.length
-    ? `Ah, that time just got taken. I can do ${joinTimes(times)}. Which works?`
-    : `Ah, that time just got taken. Someone from the team will text you shortly with a few new times.`;
+    ? `Ah, someone just grabbed that time, sorry! I can do ${joinTimes(times)}. Which works?`
+    : `Ah, someone just grabbed that time, sorry! I'll text you shortly with a few new times.`;
 }
 
 /**
@@ -192,27 +193,37 @@ export function rebookText(step: RebookStep, c: { kind: BookingKind; times: Open
 
 /**
  * The never-ending follow-up (keep texting until they reply or text STOP): a different line each time, some with real
- * open times, always ending with how to stop them, which keeps people from reporting the number as junk.
+ * open times. These are the fallback: the AI normally writes each one for that person (lib/sms/followup-writer.ts).
+ * How to stop them is said on the first one and every third after it (keepGoingNeedsStop), not on every text.
  */
 const KEEP_GOING: { withTimes: boolean; text: string }[] = [
-  { withTimes: true, text: 'Hi {first}, still want a free estimate for your {project}? I have {times}. Want one?' },
-  { withTimes: false, text: "{first}, {sender} here. Happy to set up your free {project} estimate whenever you're ready. Just reply with a day that works." },
-  { withTimes: true, text: 'Hey {first}, openings for your free {project} estimate: {times}. Any of those work?' },
-  { withTimes: false, text: "Hi {first}, no pressure at all. If you still want to get your {project} going, just reply and we'll get you on the calendar." },
-  { withTimes: false, text: '{first}, quick question: are you still planning your {project}? A yes or no is perfect.' },
-  { withTimes: true, text: 'Hi {first}, {sender} again. I can still do {times} for a free {project} estimate. Want me to grab one?' },
+  { withTimes: true, text: 'Hey {first}, {texter} here. Still thinking about your {project}? I could get someone out {times}. Any of those work?' },
+  { withTimes: false, text: "Hi {first}, no rush on your {project}. Whenever you're ready, just text me a day and I'll set up the free estimate." },
+  { withTimes: true, text: '{first}, I have a few openings for a free {project} estimate: {times}. Want one?' },
+  { withTimes: false, text: 'Hey {first}, quick one: still planning the {project}, or should I stop checking in?' },
+  { withTimes: false, text: "Hi {first}, {texter} with {sender}. If plans changed on your {project}, no worries. If not, I'm here when you want that free estimate." },
+  { withTimes: true, text: 'Hey {first}, I still have {times} open for your {project} estimate if you want one.' },
 ];
-export const KEEP_GOING_STOP = 'Text STOP to stop these.';
+export const KEEP_GOING_STOP = "Text STOP and I'll stop texting.";
+/** The opt-out line goes on keep-going #1, #4, #7, … (and every one of them is still honored at any time). */
+export const keepGoingNeedsStop = (n: number) => (Math.max(1, n) - 1) % 3 === 0;
+/** Adds the opt-out line when this keep-going text is one that carries it. */
+export function withKeepGoingStop(n: number, body: string): string {
+  return keepGoingNeedsStop(n) ? `${body.trim()} ${KEEP_GOING_STOP}` : body.trim();
+}
 
-export function keepGoingText(n: number, c: { firstName: string | null; project: string | null; sender: string; times: OpenTime[] }): string {
+export function keepGoingText(n: number, c: { firstName: string | null; project: string | null; sender: string; times: OpenTime[]; texter?: string | null }): string {
   let t = KEEP_GOING[(Math.max(1, n) - 1) % KEEP_GOING.length];
   // No open times to offer: use the next line that doesn't need them.
   if (t.withTimes && !c.times.length) t = KEEP_GOING.find((x, i) => !x.withTimes && i >= ((Math.max(1, n) - 1) % KEEP_GOING.length)) ?? KEEP_GOING[1];
   const first = c.firstName?.trim() ? c.firstName.trim().split(/\s+/)[0] : 'there';
+  const texter = signingTexter(c.texter, c.sender);
   const body = t.text
+    .replace('{texter} with {sender}', texter ? `${texter} with ${c.sender}` : c.sender)
+    .replace('{texter}', texter || c.sender)
     .replace('{first}', first)
     .replaceAll('{project}', c.project?.trim() || 'project')
     .replace('{sender}', c.sender)
     .replace('{times}', joinTimes(c.times));
-  return `${body.charAt(0).toUpperCase()}${body.slice(1)} ${KEEP_GOING_STOP}`;
+  return withKeepGoingStop(n, `${body.charAt(0).toUpperCase()}${body.slice(1)}`);
 }

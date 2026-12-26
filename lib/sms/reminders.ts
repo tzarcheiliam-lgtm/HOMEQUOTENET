@@ -22,6 +22,10 @@ import { findUnbookedLeads, leadCalendar, UNBOOKED_AFTER_MS, UNBOOKED_WINDOW_MS,
 import { loadLeadDesign } from '@/lib/leads/design.server';
 import { callLengthPhrase } from '@/lib/booking/host-contact';
 import { DEFAULT_REMINDER_CONFIG } from './reminder-config';
+import { writeFollowUp as aiWriteFollowUp, type FollowUpInput, type WriteFollowUp } from './followup-writer';
+import { BUSINESS_TZ, type SmsTurn } from './agent';
+import { withKeepGoingStop } from './scheduling';
+import { acceptFollowUp } from './followup-guard';
 
 /**
  * Reminder texts and follow-ups through the Mac bridge (no-show prevention). Runs every 5 minutes from the workflow
@@ -48,7 +52,15 @@ import { DEFAULT_REMINDER_CONFIG } from './reminder-config';
  */
 export interface ReminderRunResult { queued: number; skipped: number; alerted: number }
 type Kind = 'sales_meeting' | 'home_appointment' | 'no_reply';
-export interface ReminderDeps { now?: Date; alert?: (userIds: string[], a: { title: string; body: string; url: string }) => Promise<void> }
+export interface ReminderDeps {
+  now?: Date;
+  alert?: (userIds: string[], a: { title: string; body: string; url: string }) => Promise<void>;
+  /** Writes a homeowner follow-up (lib/sms/followup-writer.ts); null falls back to the fixed line. Default: the AI, when a key is set. */
+  writeFollowUp?: WriteFollowUp | null;
+}
+
+/** AI-written follow-ups per reminder run; past it, the fixed lines go out (each one is a model call). */
+export const MAX_AI_FOLLOWUPS_PER_RUN = 30;
 
 const LA = 'America/Los_Angeles';
 const OPEN_SALES = ['scheduled', 'confirmed', 'rescheduled'];
@@ -131,6 +143,27 @@ export async function runTextReminders(db: Db, deps: ReminderDeps = {}): Promise
     return due.at(-1) ?? null;
   };
   const dailyCapReached = async () => (await sentToday(db)) >= settings.daily_cap;
+  // The AI writes homeowner follow-ups when it's on (settings + a key); every text it writes passes the guardrails in
+  // lib/sms/followup-guard.ts or the fixed line goes out instead.
+  const writer: WriteFollowUp | null = !cfg.aiFollowups ? null
+    : deps.writeFollowUp !== undefined ? deps.writeFollowUp
+    : process.env.ANTHROPIC_API_KEY?.trim() ? (i) => aiWriteFollowUp(i) : null;
+  let aiWrites = 0;
+  /** The AI's version of a follow-up, or null for the fixed line. Never throws. */
+  const personal = async (conversationId: string, leadId: string, input: Omit<FollowUpInput, 'known' | 'history' | 'project' | 'firstName' | 'clock'> & { project: string | null; firstName: string | null; timeZone?: string | null }) => {
+    if (!writer || aiWrites >= MAX_AI_FOLLOWUPS_PER_RUN) return null;
+    aiWrites += 1;
+    try {
+      const { leadContext } = await import('./service');
+      const ctx = await leadContext(db, leadId).catch(() => null);
+      const { data: rows } = await db.from('sms_messages').select('direction,body,created_at').eq('conversation_id', conversationId).in('status', ['sent', 'received', 'delivered']).order('created_at', { ascending: false }).limit(14);
+      const history: SmsTurn[] = ((rows ?? []) as any[]).reverse().filter((m) => m.body).map((m) => ({ role: m.direction === 'in' ? 'lead' : 'us', text: String(m.body) }));
+      const { timeZone, ...rest } = input;
+      const text = await writer({ ...rest, firstName: input.firstName ?? ctx?.firstName ?? null, project: input.project ?? ctx?.project ?? null, known: ctx?.known ?? {}, history, clock: { now, timeZone: timeZone || BUSINESS_TZ } });
+      // Checked again here, whatever wrote it: a text that fails a guardrail is never sent.
+      return acceptFollowUp(text, { times: input.times, previous: history.filter((t) => t.role === 'us').map((t) => t.text) });
+    } catch { return null; }
+  };
   const optedOut = async (phone: string) => !!(await db.from('sms_opt_outs').select('phone_e164').eq('phone_e164', phone).maybeSingle()).data;
 
   // ---------------------------------------------------------------- 1. contractor sales meetings
@@ -280,7 +313,8 @@ export async function runTextReminders(db: Db, deps: ReminderDeps = {}): Promise
       }
       if (!convo) continue;
       const w = describeWhen(scheduledAt, sendAfter, tz);
-      let body = renderReminder(cfg.homeowner.templates[step.step], { first_name: lead.first_name, host, brand: host, how: homeownerHow(a), ...w });
+      // Signed by the person texting ("it's Liam with Pool Masters") unless a calendar host already names a person.
+      let body = renderReminder(cfg.homeowner.templates[step.step], { first_name: lead.first_name, texter: hostContact ? null : cfg.texter, host, brand: host, how: homeownerHow(a), ...w });
       if (step.step === 'no_show' && cfg.homeowner.templates.no_show === DEFAULT_REMINDER_CONFIG.homeowner.templates.no_show) {
         // "Sorry we missed you, Jordan! Want to pick a new time for your free pool design call? Check your email for a
         // link to pick a new time, or reply R." (the email with the link comes from lib/booking/recovery.server.ts).
@@ -340,7 +374,9 @@ export async function runTextReminders(db: Db, deps: ReminderDeps = {}): Promise
       if (sendAfter > step.until) { await skip('Outside texting hours until it was too late to be useful.'); continue; }
       if (await dailyCapReached()) continue;
       const times = threeSpread(pool.times, pool.timeZone);
-      const body = finalizeOutbound(rebookText(step.step, { kind: pool.kind, times, firstName: (lead as any).first_name, sender: c.sender_name, callWho: pool.kind === 'call' ? options.call?.callerFirstName : null }));
+      const callWho = pool.kind === 'call' ? options.call?.callerFirstName : null;
+      const written = await personal(c.id, c.lead_id, { step: 'rebook', n: step.step === 'rebook_1' ? 1 : 2, texter: cfg.texter || null, company: c.sender_name, firstName: (lead as any).first_name, project: null, times: times.map((t) => t.label), kind: pool.kind === 'call' ? 'call' : 'visit', callWho, timeZone: pool.timeZone });
+      const body = written ?? finalizeOutbound(rebookText(step.step, { kind: pool.kind, times, firstName: (lead as any).first_name, sender: c.sender_name, callWho }));
       const rid = await claim('no_reply', c.id, step.step, anchor, 'queued');
       if (!rid) continue;
       const msgId = await queue(db, c, body, { ai: true, sendAfter, reminder: { kind: 'no_reply', ref: c.id, step: step.step } });
@@ -429,17 +465,29 @@ export async function runTextReminders(db: Db, deps: ReminderDeps = {}): Promise
       const { data: session } = await db.from('funnel_sessions').select('config_snapshot').eq('lead_id', c.lead_id).order('created_at', { ascending: false }).limit(1).maybeSingle();
       const project = session ? projectLabel(((session as any)?.config_snapshot ?? {}).industry) : metaProject(((lead as any).answers ?? {}) as Record<string, string>);
       const keep = step.step.startsWith('keep_') ? Number(step.step.slice(5)) : 0;
+      const texter = cfg.texter || null;
       let body: string;
+      let written: string | null = null;
       if (keep) {
         const options = await loadBookingOptions(db, { id: c.id, lead_id: c.lead_id, sender_name: c.sender_name, contractor_id: c.contractor_id }, now).catch(() => null);
         const pool = c.mode === 'call' ? (options?.call ?? options?.visit) : (options?.visit ?? options?.call);
-        body = finalizeOutbound(keepGoingText(keep, { firstName: (lead as any).first_name, project, sender: c.sender_name, times: pool ? threeSpread(pool.times, pool.timeZone) : [] }));
+        const times = pool && !options?.alreadyBooked ? threeSpread(pool.times, pool.timeZone) : [];
+        // Real open times on every other check-in at most, so it isn't a list of times every few days.
+        const offer = keep % 2 === 1 ? times : [];
+        written = await personal(c.id, c.lead_id, { step: 'keep', n: keep, texter, company: c.sender_name, firstName: (lead as any).first_name, project, times: offer.map((t) => t.label), kind: pool?.kind === 'call' ? 'call' : 'visit', callWho: pool?.kind === 'call' ? options?.call?.callerFirstName : null, timeZone: pool?.timeZone });
+        body = written ? finalizeOutbound(withKeepGoingStop(keep, written)) : finalizeOutbound(keepGoingText(keep, { firstName: (lead as any).first_name, project, sender: c.sender_name, texter, times }));
       } else {
-        body = renderReminder(cfg.followups.templates[step.step as keyof typeof cfg.followups.templates], { first_name: (lead as any).first_name, project, sender: c.sender_name });
+        const fixedStep = step.step as keyof typeof cfg.followups.templates;
+        // A follow-up the owner rewrote on the Texting page is sent as written; the AI only replaces the built-in wording.
+        const custom = cfg.followups.templates[fixedStep] !== DEFAULT_REMINDER_CONFIG.followups.templates[fixedStep];
+        if (!custom && step.step !== 'final') {
+          written = await personal(c.id, c.lead_id, { step: step.step as FollowUpInput['step'], texter, company: c.sender_name, firstName: (lead as any).first_name, project, times: [], kind: c.mode === 'call' ? 'call' : 'visit' });
+        }
+        body = written ?? renderReminder(cfg.followups.templates[fixedStep], { first_name: (lead as any).first_name, texter, project, sender: c.sender_name });
       }
       const rid = await claim('no_reply', c.id, step.step, plan.anchor, 'queued');
       if (!rid) continue;
-      const msgId = await queue(db, c, body, { ai: false, sendAfter, reminder: { kind: 'no_reply', ref: c.id, step: step.step } });
+      const msgId = await queue(db, c, body, { ai: !!written, sendAfter, reminder: { kind: 'no_reply', ref: c.id, step: step.step } });
       await db.from('sms_reminders').update({ message_id: msgId ?? null }).eq('id', rid);
       if (step.step === 'final') {
         await db.from('sms_conversations').update({ status: 'closed', updated_at: now.toISOString() }).eq('id', c.id);

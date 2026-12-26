@@ -12,7 +12,14 @@ import { notifyAdmins } from './health-notify';
 import { DEFAULT_ZONES, MAX_AI_TURNS } from './config';
 import { handleLeadReminderReply, handleProspectReply } from './reminder-replies';
 import { isAcknowledgment } from './reminder-config';
-import { alertTeam } from './reminders';
+import { alertTeam, loadReminderConfig } from './reminders';
+import { DEFAULT_TEXTER } from './reminder-config';
+
+/** The person homeowner texts are signed by ("it's Liam with Pool Masters"); blank: the company name alone. */
+async function texterName(db: Db): Promise<string | null> {
+  const cfg = await loadReminderConfig(db).catch(() => null);
+  return (cfg ? cfg.texter : DEFAULT_TEXTER) || null;
+}
 import { isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, type Db, type VoiceSource } from './core';
 import { isClearYes, VOICE_NOTE_BUCKET, VOICE_NOTE_HISTORY, voiceLinkLine, voiceOfferMessage } from './voice-note';
 import { signVisitGrant, visitUrl } from './visit-link';
@@ -126,7 +133,7 @@ async function startSmsForLeadInner(db: Db, leadId: string, now: Date): Promise<
     const template = (co?.openingTemplate?.trim() || settings.opening_template?.trim()) || null;
     const opening = voice
       ? voiceOfferMessage({ template: voice.offerTemplate, firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry) })
-      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry), template });
+      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry), template, texterName: await texterName(db) });
     await queue(db, convo as { id: string; lead_id: string }, opening, { ai: false, sendAfter: when });
     await note(db, leadId, `Automatic text queued${when > now ? ` for ${when.toISOString()} (outside texting hours)` : ''}.`);
     return { started: true, conversationId: convo.id as string };
@@ -184,7 +191,7 @@ async function startSmsForMetaLeadInner(db: Db, leadId: string, now: Date, sourc
     const when = nextEligible(now, zones, { startHour: settings.window_start_hour, endHour: settings.window_end_hour }) ?? now;
     const opening = voice
       ? voiceOfferMessage({ template: voice.offerTemplate, firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers) })
-      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers) });
+      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers), texterName: await texterName(db) });
     await queue(db, convo as { id: string; lead_id: string }, opening, { ai: false, sendAfter: when });
     await note(db, leadId, `Automatic text queued${when > now ? ` for ${when.toISOString()} (outside texting hours)` : ''}.`);
     return { started: true, conversationId: convo.id as string };
@@ -295,6 +302,65 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
     return { handled: true, reason: `status_${c.status}` };
   }
   return replyWithAgent(db, lead, deps, now);
+}
+
+/** Statuses where a text you send yourself stops the automatic texts (the assistant, follow-ups, workflow texts). */
+const AUTOMATED_STATUSES = ['active', 'handoff', 'closed'];
+/** How long after the bridge sent a text its copy can still show up in Messages as "from me". */
+const OWN_ECHO_MS = 2 * 3_600_000;
+
+/**
+ * A text sent from the Mac's Messages (or the iPhone on the same Apple ID) that the bridge didn't send: someone on the
+ * team texting a homeowner by hand. It goes into the conversation history, and the conversation is handed to a person
+ * so nothing automatic talks over them (same as "a person takes over" on the thread). Appointment reminders still go.
+ * Numbers HomeQuote never texted are ignored and never stored (the Mac's personal texts). Safe to repeat (guid).
+ */
+export async function recordOwnText(db: Db, input: InboundInput, now = new Date()): Promise<InboundResult> {
+  const phone = normalizeUsPhone(input.phone);
+  const raw = input.body.replace(/\u0000/g, '').trim();
+  const body = (ATTACHMENT_ONLY.test(raw) ? '[sent a photo or file]' : raw).slice(0, 1500);
+  if (!phone || !body || !input.guid) return { handled: false, reason: 'invalid' };
+  const { data: dup } = await db.from('sms_messages').select('id').eq('external_guid', input.guid).maybeSingle();
+  if (dup) return { handled: true, reason: 'duplicate' };
+  const { data: convo } = await db.from('sms_conversations').select('id,lead_id,prospect_id,status').eq('phone_e164', phone).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!convo) return { handled: false, reason: 'unknown_number' };
+  const c = convo as { id: string; lead_id: string | null; prospect_id?: string | null; status: string };
+  const sentAt = input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? new Date(input.receivedAt) : now;
+
+  // The bridge's own sends show up in Messages as "from me" too: match them to what it sent and just keep the guid.
+  const { data: recent } = await db.from('sms_messages').select('id,body,attachment_path,external_guid').eq('conversation_id', c.id).eq('direction', 'out')
+    .in('status', ['sending', 'sent']).is('external_guid', null).gte('created_at', new Date(sentAt.getTime() - OWN_ECHO_MS).toISOString())
+    .order('created_at', { ascending: false }).limit(30);
+  const rows = (recent ?? []) as { id: string; body: string | null; attachment_path: string | null }[];
+  // Exact match, or (for a long text Messages split or trimmed) one part of what the bridge sent.
+  const typed = normalizeBody(raw);
+  const sameText = (sent: string) => {
+    const t = normalizeBody(sent);
+    return t === typed || (typed.length >= 20 && t.length >= 20 && (t.includes(typed) || typed.includes(t)));
+  };
+  const ours = ATTACHMENT_ONLY.test(raw) ? rows.find((m) => m.attachment_path) : rows.find((m) => sameText(m.body ?? ''));
+  if (ours) {
+    await db.from('sms_messages').update({ external_guid: input.guid }).eq('id', ours.id);
+    return { handled: true, reason: 'bridge_sent' };
+  }
+
+  await db.from('sms_messages').insert({
+    conversation_id: c.id, lead_id: c.lead_id, ...(c.prospect_id ? { prospect_id: c.prospect_id } : {}),
+    direction: 'out', body, status: 'sent', ai: false, external_guid: input.guid, sent_at: sentAt.toISOString(), send_after: sentAt.toISOString(),
+  });
+  await db.from('sms_conversations').update({ last_outbound_at: sentAt.toISOString(), updated_at: now.toISOString() }).eq('id', c.id);
+  const said = `You texted them: “${body.slice(0, 300)}”`;
+  if (!AUTOMATED_STATUSES.includes(c.status)) {
+    await note(db, c.lead_id, said, { own_text: true });
+    return { handled: true, reason: 'recorded' };
+  }
+
+  await db.from('sms_conversations').update({ status: 'paused', updated_at: now.toISOString() }).eq('id', c.id);
+  // Anything automatic still waiting to go out: the assistant's texts, no-reply follow-ups, workflow texts.
+  await db.from('sms_messages').update({ status: 'failed', error: 'Cancelled: you texted them yourself' }).eq('conversation_id', c.id).eq('status', 'queued')
+    .or('ai.eq.true,reminder_kind.eq.no_reply,workflow_step_run_id.not.is.null');
+  await note(db, c.lead_id, `${said} The automatic texts (assistant replies, follow-ups, workflow texts) stopped for this conversation because you're texting them yourself. Appointment reminders still go out. To turn them back on, hand the conversation back to the assistant on the Texting thread.`, { own_text: true });
+  return { handled: true, reason: 'paused' };
 }
 
 /** "￼" is how a photo or file arrives through the Mac bridge. */
@@ -684,7 +750,7 @@ async function replyWithAgent(db: Db, c: { id: string; lead_id: string; sender_n
   let result: AgentResult;
   try {
     result = await (deps.agent ?? runSmsAgent)({
-      senderName: c.sender_name, firstName, project,
+      senderName: c.sender_name, texter: await texterName(db), firstName, project,
       extraInstructions, openTimes: forAgent(options), voiceOffer,
       // One zone for the whole conversation: the one the offered times are written in, else the homeowner's.
       clock: { now, timeZone: options.visit?.timeZone ?? options.call?.timeZone ?? resolveZones({ state: lead?.state as string | null, zip: lead?.zip as string | null })?.[0] ?? BUSINESS_TZ },

@@ -9,7 +9,7 @@ vi.mock('server-only', () => ({}));
 
 import { finalizeOutbound, isHelp, isOptOut, openingMessage, projectLabel } from '@/lib/sms/rules';
 import { agentResultSchema, runSmsAgent, SMS_SYSTEM_PROMPT } from '@/lib/sms/agent';
-import { ackOutbound, claimOutbound, handleInbound, metaProject, queueWorkflowText, startSmsForLead, startSmsForMetaLead } from '@/lib/sms/service';
+import { ackOutbound, claimOutbound, handleInbound, metaProject, queueWorkflowText, recordOwnText, startSmsForLead, startSmsForMetaLead } from '@/lib/sms/service';
 import { checkBridgeHealth, describeStuck } from '@/lib/sms/health';
 import { presetConfig } from '@/lib/funnels/presets';
 
@@ -107,8 +107,9 @@ const T = new Date('2026-10-21T19:00:00Z'); // noon Pacific
 let n = 0;
 
 async function newLead(opts: { house?: boolean; demo?: boolean; phone?: string | null; state?: string } = {}) {
-  const leadId = randomUUID(); const funnelId = randomUUID(); n++;
-  const phone = opts.phone === undefined ? `(818) 555-01${String(40 + n).padStart(2, '0')}` : opts.phone;
+  const leadId = randomUUID(); const funnelId = randomUUID();
+  // Only generated numbers use up the counter, so a test with its own number doesn't shift everyone else's.
+  const phone = opts.phone === undefined ? `(818) 555-01${String(40 + ++n).padStart(2, '0')}` : opts.phone;
   await q(`insert into public.leads(id, first_name, last_name, phone, state, status) values ($1,'Jordan','Rivera',$2,$3,'new')`, [leadId, phone, opts.state ?? 'CA']);
   let contractorId: string | null = null;
   const config = { ...presetConfig('bathroom-remodel'), ...(opts.house === false ? { clientName: 'Acme Baths' } : {}) };
@@ -176,7 +177,7 @@ describe('starting a conversation', () => {
     await q(`update public.contractors set texting_enabled=true where id=$1`, [contractorId]);
     expect((await startSmsForLead(sb, leadId, T)).started).toBe(true);
     expect((await q(`select sender_name from public.sms_conversations where lead_id=$1`, [leadId]))[0].sender_name).toBe('Acme Baths');
-    expect((await messages(leadId))[0].body).toContain("it's Acme Baths");
+    expect((await messages(leadId))[0].body).toContain("it's Liam with Acme Baths");
   });
 
   it('uses the house sender name set on the Texting page', async () => {
@@ -268,6 +269,53 @@ describe('the bridge queue', () => {
     await startSmsForLead(sb, leadId, new Date(Date.now() + 0));
     await q(`update public.sms_messages set send_after = now() + interval '1 hour' where lead_id=$1`, [leadId]);
     expect(await claimOutbound(sb, 5)).toHaveLength(0);
+  });
+});
+
+describe('texts you send yourself from Messages', () => {
+  it('logs them on the lead and stops the automatic texts; the bridge\'s own sends are matched, personal numbers ignored', async () => {
+    const { leadId, phone } = await newLead({ phone: '(818) 555-0919' });
+    await startSmsForLead(sb, leadId, T);
+    await due();
+    const [opening] = await claimOutbound(sb, 5);
+    await ackOutbound(sb, opening.id, true);
+    const [c] = await q(`select id from public.sms_conversations where lead_id=$1`, [leadId]);
+    // Something automatic still waiting (a follow-up) and an appointment reminder.
+    await q(`insert into public.sms_messages(conversation_id, lead_id, direction, body, status, ai, reminder_kind, reminder_step, send_after) values ($1,$2,'out','Follow-up','queued',false,'no_reply','first',now() + interval '1 hour'),($1,$2,'out','See you tomorrow','queued',false,'home_appointment','day_before',now() + interval '1 hour')`, [c.id, leadId]);
+
+    // The bridge's own opening text shows up in Messages as "from me": matched, not stored twice, nothing paused.
+    expect(await recordOwnText(sb, { phone: e164(phone), body: opening.body, guid: 'own-1' }, T)).toMatchObject({ reason: 'bridge_sent' });
+    expect((await q(`select external_guid from public.sms_messages where id=$1`, [opening.id]))[0].external_guid).toBe('own-1');
+    expect((await q(`select status from public.sms_conversations where id=$1`, [c.id]))[0].status).toBe('active');
+    // A part of a long text the bridge sent (Messages split it) is still recognized as ours.
+    const [{ id: long }] = await q(`insert into public.sms_messages(conversation_id, lead_id, direction, body, status, ai, sent_at) values ($1,$2,'out','Perfect, you are all set Jordan! Your free estimate is Tue, Nov 3 at 9:00 AM. I will text you the day before.','sent',false,now()) returning id`, [c.id, leadId]);
+    expect(await recordOwnText(sb, { phone: e164(phone), body: 'Your free estimate is Tue, Nov 3 at 9:00 AM.', guid: 'own-1b' }, T)).toMatchObject({ reason: 'bridge_sent' });
+    expect((await q(`select external_guid from public.sms_messages where id=$1`, [long]))[0].external_guid).toBe('own-1b');
+    expect((await q(`select status from public.sms_conversations where id=$1`, [c.id]))[0].status).toBe('active');
+
+    // Liam texts them by hand.
+    expect(await recordOwnText(sb, { phone: e164(phone), body: 'Hey Jordan, Liam here. Just tried calling you!', guid: 'own-2', receivedAt: T.toISOString() }, T)).toMatchObject({ reason: 'paused' });
+    expect(await recordOwnText(sb, { phone: e164(phone), body: 'Hey Jordan, Liam here. Just tried calling you!', guid: 'own-2' }, T)).toMatchObject({ reason: 'duplicate' });
+    const out = await q(`select body, status, ai, error, external_guid from public.sms_messages where conversation_id=$1 and direction='out' order by created_at`, [c.id]);
+    expect(out.find((m) => m.external_guid === 'own-2')).toMatchObject({ body: 'Hey Jordan, Liam here. Just tried calling you!', status: 'sent', ai: false });
+    expect(out.find((m) => m.body === 'Follow-up')).toMatchObject({ status: 'failed', error: 'Cancelled: you texted them yourself' });
+    expect(out.find((m) => m.body === 'See you tomorrow')).toMatchObject({ status: 'queued' }); // reminders still go
+    expect((await q(`select status from public.sms_conversations where id=$1`, [c.id]))[0].status).toBe('paused');
+    const notes = await q(`select body from public.lead_activities where lead_id=$1`, [leadId]);
+    expect(notes.map((x) => x.body).join('\n')).toContain('You texted them: “Hey Jordan, Liam here. Just tried calling you!” The automatic texts');
+    // A later one while paused is logged on the lead too, without the explanation again.
+    await recordOwnText(sb, { phone: e164(phone), body: 'Calling you now', guid: 'own-2b' }, T);
+    expect((await q(`select body from public.lead_activities where lead_id=$1 order by created_at desc limit 1`, [leadId]))[0].body).toBe('You texted them: “Calling you now”');
+
+    // Their reply now goes to a person, not the assistant.
+    const agent = vi.fn();
+    const r = await handleInbound(sb, { phone: e164(phone), body: 'oh hey, call me at 3', guid: `g-${randomUUID()}` }, { agent: agent as any, now: () => T });
+    expect(agent).not.toHaveBeenCalled();
+    expect(r.reason).toBe('status_paused');
+
+    // A number HomeQuote never texted (a personal text): ignored and not stored.
+    expect(await recordOwnText(sb, { phone: '+13105550199', body: 'running late, see you at 7', guid: 'own-3' }, T)).toMatchObject({ handled: false, reason: 'unknown_number' });
+    expect(await q(`select id from public.sms_messages where external_guid='own-3'`)).toHaveLength(0);
   });
 });
 
@@ -633,7 +681,7 @@ describe('Meta Pages owned by a contractor', () => {
     expect((await startSmsForMetaLead(sb, leadId, T, { contractorId, senderName: 'Pool Masters' })).started).toBe(true);
     const [c] = await q(`select sender_name, contractor_id from public.sms_conversations where lead_id=$1`, [leadId]);
     expect(c).toMatchObject({ sender_name: 'Pool Masters', contractor_id: contractorId });
-    expect((await messages(leadId))[0].body).toContain("it's Pool Masters");
+    expect((await messages(leadId))[0].body).toContain("it's Liam with Pool Masters");
   });
 
   it('follows the contractor texting rules: off at the network level or for the contractor means no text', async () => {
