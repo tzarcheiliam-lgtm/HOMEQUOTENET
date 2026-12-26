@@ -20,7 +20,7 @@ async function texterName(db: Db): Promise<string | null> {
   const cfg = await loadReminderConfig(db).catch(() => null);
   return (cfg ? cfg.texter : DEFAULT_TEXTER) || null;
 }
-import { isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, type Db, type VoiceSource } from './core';
+import { DEFAULT_REPLY_DELAY_SECONDS, firstTextDelayMs, isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, withReplyDelay, type Db, type VoiceSource } from './core';
 import { isClearYes, VOICE_NOTE_BUCKET, VOICE_NOTE_HISTORY, voiceLinkLine, voiceOfferMessage } from './voice-note';
 import { signVisitGrant, visitUrl } from './visit-link';
 import { finalizeOutbound, helpReply, isHelp, isOptOut, isStart, metaProject, openingMessage, optOutConfirmation, projectLabel, SENDER_HOUSE } from './rules';
@@ -128,7 +128,7 @@ async function startSmsForLeadInner(db: Db, leadId: string, now: Date): Promise<
     if (error || !convo) return { started: false, reason: 'exists' };
     const zones = resolveZones({ state: lead.state as string | null, zip: lead.zip as string | null }) ?? DEFAULT_ZONES;
     // Optional pause before the first text, then wait for the texting window if that lands outside it.
-    const ready = new Date(now.getTime() + Math.max(0, settings.first_text_delay_minutes ?? 0) * 60_000);
+    const ready = new Date(now.getTime() + firstTextDelayMs(settings));
     const when = nextEligible(ready, zones, { startHour: settings.window_start_hour, endHour: settings.window_end_hour }) ?? ready;
     const template = (co?.openingTemplate?.trim() || settings.opening_template?.trim()) || null;
     const opening = voice
@@ -188,7 +188,9 @@ async function startSmsForMetaLeadInner(db: Db, leadId: string, now: Date, sourc
     }).select('id,lead_id').single();
     if (error || !convo) return { started: false, reason: 'exists' };
     const zones = resolveZones({ state: lead.state as string | null, zip: lead.zip as string | null }) ?? DEFAULT_ZONES;
-    const when = nextEligible(now, zones, { startHour: settings.window_start_hour, endHour: settings.window_end_hour }) ?? now;
+    // The same pause before the first text as funnel leads, then the texting window.
+    const ready = new Date(now.getTime() + firstTextDelayMs(settings));
+    const when = nextEligible(ready, zones, { startHour: settings.window_start_hour, endHour: settings.window_end_hour }) ?? ready;
     const opening = voice
       ? voiceOfferMessage({ template: voice.offerTemplate, firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers) })
       : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers), texterName: await texterName(db) });
@@ -232,6 +234,14 @@ function forAgent(o: BookingOptions): OpenTimesForAgent {
 
 /** A text from a lead arrived on the Mac. Stores it, honors STOP, and (while the AI owns the conversation) queues a reply. */
 export async function handleInbound(db: Db, input: InboundInput, deps: InboundDeps = {}): Promise<InboundResult> {
+  // Replies go out no sooner than the reply delay after their text arrived (the AI's own time counts toward it).
+  const settings = await loadSettings(db);
+  const arrived = input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? Date.parse(input.receivedAt) : (deps.now ?? (() => new Date()))().getTime();
+  const delay = Math.max(0, settings.reply_delay_seconds ?? DEFAULT_REPLY_DELAY_SECONDS) * 1000;
+  return withReplyDelay(new Date(arrived + delay), () => handleInboundInner(db, input, deps));
+}
+
+async function handleInboundInner(db: Db, input: InboundInput, deps: InboundDeps = {}): Promise<InboundResult> {
   const phone = normalizeUsPhone(input.phone);
   const body = input.body.replace(/\u0000/g, '').trim().slice(0, 1500);
   if (!phone || !body || !input.guid) return { handled: false, reason: 'invalid' };

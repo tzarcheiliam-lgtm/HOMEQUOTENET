@@ -45,7 +45,7 @@ export default async function TextingPage() {
     db.from('sms_settings').select('*').eq('id', true).maybeSingle(),
     db.from('sms_conversations').select('*').order('updated_at', { ascending: false }).limit(60),
   ]);
-  const s = settings ?? { enabled: false, stopped_at: null, bridge_last_seen_at: null, window_start_hour: 8, window_end_hour: 21, daily_cap: 200, contractor_funnels_enabled: false, bot_extra_instructions: null, house_sender_name: null, opening_template: null, first_text_delay_minutes: 0, max_ai_turns: 14, max_ai_replies_per_day: 150 };
+  const s = settings ?? { enabled: false, stopped_at: null, bridge_last_seen_at: null, window_start_hour: 8, window_end_hour: 21, daily_cap: 200, contractor_funnels_enabled: false, bot_extra_instructions: null, house_sender_name: null, opening_template: null, first_text_delay_minutes: 0, first_text_delay_seconds: 0, reply_delay_seconds: 5, max_ai_turns: 14, max_ai_replies_per_day: 150 };
   const seen = s.bridge_last_seen_at ? new Date(s.bridge_last_seen_at) : null;
   const bridgeUp = !!seen && Date.now() - +seen < 60_000;
   const rows = convos ?? [];
