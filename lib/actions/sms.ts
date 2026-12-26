@@ -31,7 +31,8 @@ const settingsSchema = z.object({
   window_start_hour: z.coerce.number().int().min(0).max(23),
   window_end_hour: z.coerce.number().int().min(1).max(24),
   daily_cap: z.coerce.number().int().min(1).max(5000),
-  first_text_delay_minutes: z.coerce.number().int().min(0, 'The delay can’t be negative.').max(1440, 'Keep the delay under 24 hours (1440 minutes).'),
+  first_text_delay_seconds: z.coerce.number().int().min(0, 'The delay can’t be negative.').max(86400, 'Keep the delay under 24 hours (86400 seconds).'),
+  reply_delay_seconds: z.coerce.number().int().min(0, 'The reply delay can’t be negative.').max(120, 'Keep the reply delay at 2 minutes (120 seconds) or less.'),
   max_ai_replies_per_day: z.coerce.number().int().min(1, 'Allow at least 1 assistant reply a day.').max(5000, 'Keep it at 5000 or fewer.'),
   max_ai_turns: z.coerce.number().int().min(2, 'Allow at least 2 assistant replies.').max(40, 'Keep it at 40 replies or fewer.'),
 }).refine((v) => v.window_end_hour > v.window_start_hour, { message: 'The window must close after it opens.' });
@@ -43,7 +44,7 @@ export async function saveSmsSettings(_prev: SmsActionState, fd: FormData): Prom
   const { error } = await createAdminClient().from('sms_settings').update({
     ...parsed.data, contractor_funnels_enabled: fd.get('contractor_funnels_enabled') === 'on', updated_by: me.id, updated_at: new Date().toISOString(),
   }).eq('id', true);
-  if (error) return { ok: false, error: 'Could not save.' };
+  if (error) return { ok: false, error: /first_text_delay_seconds|reply_delay_seconds/.test(error.message) ? 'Run database migration 0084 first.' : 'Could not save.' };
   refresh();
   return { ok: true, message: 'Saved.' };
 }

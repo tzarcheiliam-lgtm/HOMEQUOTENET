@@ -1830,3 +1830,11 @@ Owner ask: when Liam texts a homeowner by hand, the automatic texts should stop 
 - **Thread label** (`sentBy` in `components/texting/sms-thread.tsx`): an outgoing row with `external_guid` and no `claimed_at` reads "you, from Messages".
 - Tests: "texts you send yourself from Messages" in `tests/sms-texting.test.ts`. The bridge's chat.db query itself was not run against a real Messages database.
 
+## 59. Text timing in seconds (migration 0084, 2026-12-26)
+
+Owner ask: the first text 20 seconds after the form is submitted, and replies about 5 seconds after the homeowner's text instead of instantly.
+
+- `sms_settings.first_text_delay_seconds` (0–86400, replaces `first_text_delay_minutes`, which is kept but no longer read once 0084 is applied; existing values carried over ×60). `firstTextDelayMs` (`lib/sms/core.ts`) reads seconds, else the old minutes. It applies to funnel leads (`startSmsForLead`) and now also Meta / consented leads (`startSmsForMetaLead`), then the texting window as before.
+- `sms_settings.reply_delay_seconds` (0–120, default 5): `handleInbound` runs inside `withReplyDelay(arrival + delay)` (an `AsyncLocalStorage` in `core.ts`), and `queue()` never sets `send_after` earlier than that. This covers every text queued while answering: assistant replies, booking confirmations, reminder YES/R answers, HELP and STOP confirmations. Arrival is the bridge's `receivedAt` (the time in Messages), so the AI's own thinking time counts toward the 5 seconds, and a text forwarded late is answered right away. The Mac bridge polls every 4 seconds, so a reply actually lands about 5–9 seconds after their text.
+- Texting page → Settings: "Wait before the first text (seconds)" and "Wait before each reply (seconds)". Saving before 0084 is applied says "Run database migration 0084 first."; texting itself keeps working without it (old minutes delay, 5-second replies).
+

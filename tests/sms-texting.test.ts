@@ -189,12 +189,12 @@ describe('starting a conversation', () => {
   });
 
   it('uses the general opening template, and a contractor\'s own name, template and delay', async () => {
-    await setSettings(`opening_template='{sender} here: saw your {project} request, {first_name}. Call or text?', first_text_delay_minutes=30`);
+    await setSettings(`opening_template='{sender} here: saw your {project} request, {first_name}. Call or text?', first_text_delay_seconds=20`);
     const a = await newLead();
     expect((await startSmsForLead(sb, a.leadId, T)).started).toBe(true);
     expect((await messages(a.leadId))[0].body).toMatch(/^HomeQuote here: saw your bathroom remodel request, /);
     const sendAfter = (await q(`select send_after from public.sms_messages where lead_id=$1`, [a.leadId]))[0].send_after as Date;
-    expect(sendAfter.getTime()).toBe(T.getTime() + 30 * 60_000);
+    expect(sendAfter.getTime()).toBe(T.getTime() + 20_000); // 20 seconds after they submitted the form
 
     await setSettings(`contractor_funnels_enabled=true`);
     const b = await newLead({ house: false });
@@ -202,7 +202,7 @@ describe('starting a conversation', () => {
     expect((await startSmsForLead(sb, b.leadId, T)).started).toBe(true);
     expect((await q(`select sender_name from public.sms_conversations where lead_id=$1`, [b.leadId]))[0].sender_name).toBe('Acme Bath Pros');
     expect((await messages(b.leadId))[0].body).toMatch(/^Hi .+, Acme Bath Pros got your bathroom remodel request!$/);
-    await setSettings(`opening_template=null, first_text_delay_minutes=0`);
+    await setSettings(`opening_template=null, first_text_delay_seconds=0`);
   });
 
   it('does not start a second conversation for a number that is already being texted, and says why on the lead', async () => {
@@ -338,6 +338,23 @@ describe('replies from the lead', () => {
     const r = await handleInbound(sb, { phone: e164(x.phone), body: 'still there?', guid: `g-${randomUUID()}` }, { agent: again, now: () => T });
     expect(again).not.toHaveBeenCalled(); expect(r.reason).toMatch(/message limit/);
     await setSettings(`max_ai_turns=14, bot_extra_instructions=null`);
+  });
+
+  it('replies go out no sooner than the reply delay after their text arrived (5 seconds by default)', async () => {
+    const { leadId, from } = await started();
+    const arrived = new Date();
+    await handleInbound(sb, { phone: from, body: 'text is easier', guid: `g-${randomUUID()}`, receivedAt: arrived.toISOString() }, { agent: agentOk(), now: () => T, aiConfigured: true });
+    const [reply] = await q(`select send_after from public.sms_messages where lead_id=$1 and direction='out' and ai order by created_at desc limit 1`, [leadId]);
+    expect((reply.send_after as Date).getTime()).toBe(arrived.getTime() + 5_000);
+    const handed = await claimOutbound(sb, 50);
+    expect(handed.some((m) => m.phone_e164 === from && m.body === 'Perfect. What day and time is best for a call?')).toBe(false); // not yet
+
+    await setSettings(`reply_delay_seconds=0`);
+    const again = new Date(Date.now() - 1000);
+    await handleInbound(sb, { phone: from, body: 'tomorrow morning', guid: `g-${randomUUID()}`, receivedAt: again.toISOString() }, { agent: agentOk({ message: 'Got it, mornings.' }), now: () => T, aiConfigured: true });
+    const [now0] = await q(`select send_after from public.sms_messages where lead_id=$1 and direction='out' and ai order by created_at desc limit 1`, [leadId]);
+    expect((now0.send_after as Date).getTime()).toBeLessThanOrEqual(Date.now());
+    await setSettings(`reply_delay_seconds=5`);
   });
 
   it('ignores a text that is just our own message coming back, instead of answering it in a loop', async () => {
