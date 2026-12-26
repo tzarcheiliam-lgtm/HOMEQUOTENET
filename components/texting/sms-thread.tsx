@@ -2,7 +2,10 @@ import { setConversationOwner } from '@/lib/actions/sms';
 import { Button } from '@/components/ui/button';
 import { SMS_STATUS_LABELS } from '@/lib/sms/labels';
 
-export interface ThreadMessage { id: string; direction: 'in' | 'out'; body: string; status: string; ai: boolean; created_at: string; error: string | null; attachment_path?: string | null }
+export interface ThreadMessage { id: string; direction: 'in' | 'out'; body: string; status: string; ai: boolean; created_at: string; error: string | null; attachment_path?: string | null; claimed_at?: string | null; external_guid?: string | null }
+
+/** Who sent an outgoing text: one the bridge never sent but Messages has (external_guid, never claimed) was typed by hand. */
+export const sentBy = (m: ThreadMessage) => (m.direction !== 'out' ? 'lead' : m.external_guid && !m.claimed_at ? 'you, from Messages' : m.ai ? 'assistant' : 'automatic');
 export interface ThreadConversation { id: string; status: string; mode: string | null; qualification: string; call_time_preference: string | null; summary: string | null; sender_name: string }
 
 /** The text conversation with a lead, with take-over / hand-back controls. Server-rendered. */
@@ -23,7 +26,7 @@ export function SmsThread({ conversation, messages }: { conversation: ThreadConv
             {m.attachment_path ? <p className="font-medium">🎙 Voice note</p> : null}
             {m.body ? <p className="whitespace-pre-wrap break-words">{m.body}</p> : null}
             <p className="mt-1 text-[10px] opacity-70">
-              {new Date(m.created_at).toLocaleString()} · {m.direction === 'out' ? (m.ai ? 'assistant' : 'automatic') : 'lead'}{m.direction === 'out' && m.status !== 'sent' ? ` · ${m.status}${m.error ? `: ${m.error}` : ''}` : ''}
+              {new Date(m.created_at).toLocaleString()} · {sentBy(m)}{m.direction === 'out' && m.status !== 'sent' ? ` · ${m.status}${m.error ? `: ${m.error}` : ''}` : ''}
             </p>
           </li>
         ))}

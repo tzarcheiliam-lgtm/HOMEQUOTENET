@@ -34,6 +34,14 @@ Record or upload your intro voice note at **Texting → Voice note** and turn it
 - Voice notes are staged in `~/Pictures/HomeQuote Bridge` (recent macOS versions only let scripts send files Messages can read from there). Change it with `BRIDGE_MEDIA_DIR`. Files are deleted after an hour.
 - **Updating from an older bridge:** pull the latest code and restart the bridge (`launchctl unload ~/Library/LaunchAgents/com.homequote.sms-bridge.plist && launchctl load ~/Library/LaunchAgents/com.homequote.sms-bridge.plist`). An older bridge is never handed voice notes, so nothing goes out blank.
 
+## Texts you send yourself
+Texts you send by hand to a homeowner the app has texted, from this Mac's Messages or from the iPhone signed in to
+the same Apple ID (with Messages in iCloud on), show up on the lead's timeline and text thread. The first one hands
+the conversation to you: the assistant, no-reply follow-ups and workflow texts stop (appointment reminders still go
+out). Hand it back to the assistant on the Texting thread to turn them on again. Texts to numbers the app never
+texted are ignored and never stored. Needs this bridge version: pull the latest code and restart the bridge (see
+"Updating" above).
+
 ## 5. Keep it running after restarts
 Copy `com.homequote.sms-bridge.plist` to `~/Library/LaunchAgents/`, edit the three `CHANGE_ME` values, then:
 ```

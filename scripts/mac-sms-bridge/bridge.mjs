@@ -5,6 +5,8 @@
  *  - Every few seconds asks the web app for texts to send and sends them through the Messages app, including the
  *    owner's voice note (downloaded, converted to .m4a with macOS's own afconvert, then sent as an audio message).
  *  - Reads new incoming texts from the Messages database and hands them to the web app.
+ *  - Also passes on the texts you send by hand (from this Mac or the iPhone on the same Apple ID), so they show on the
+ *    lead and the automatic texts stop. The app ignores and never stores numbers it never texted.
  *
  * No dependencies: Node 18+, plus macOS's own `osascript`, `sqlite3` and `afconvert`.
  * Config comes from environment variables (see README.md):
@@ -46,9 +48,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path, body) {
   const res = await fetch(`${BASE}/api/sms/bridge/${path}`, {
     // x-bridge-version 2+: this bridge can send voice notes (an older one is never handed them).
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}`, 'x-bridge-version': '2' }, body: JSON.stringify(body ?? {}),
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}`, 'x-bridge-version': '3' }, body: JSON.stringify(body ?? {}),
   });
-  if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`${path} -> HTTP ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -183,17 +185,34 @@ async function receiveInbound() {
     log('first run: starting after message', state.lastRowId);
     return;
   }
+  // Both directions in one pass, in order. For a text you sent, the other person is found through its chat when the
+  // message row has no handle; group chats (more than one other person) are skipped.
   const rows = await query(
-    `select m.ROWID as rowid, m.guid, m.text, hex(m.attributedBody) as body_hex, m.date, h.id as handle
-       from message m join handle h on h.ROWID = m.handle_id
-      where m.ROWID > ${Number(state.lastRowId)} and m.is_from_me = 0
+    `select m.ROWID as rowid, m.guid, m.text, hex(m.attributedBody) as body_hex, m.date, m.is_from_me as mine,
+            m.associated_message_type as reaction, m.item_type as item, m.error as err,
+            coalesce(h.id, (select h2.id from chat_message_join cmj join chat_handle_join chj on chj.chat_id = cmj.chat_id
+                              join handle h2 on h2.ROWID = chj.handle_id where cmj.message_id = m.ROWID limit 1)) as handle,
+            (select count(*) from chat_message_join cmj join chat_handle_join chj on chj.chat_id = cmj.chat_id where cmj.message_id = m.ROWID) as people
+       from message m left join handle h on h.ROWID = m.handle_id
+      where m.ROWID > ${Number(state.lastRowId)}
       order by m.ROWID limit 50`);
   for (const r of rows) {
     const text = (r.text || textFromBlob(r.body_hex) || '').trim();
-    if (text && /^\+?\d{10,15}$/.test(String(r.handle).replace(/[^\d+]/g, ''))) {
-      const ms = APPLE_EPOCH_MS + (Number(r.date) > 1e12 ? Number(r.date) / 1e6 : Number(r.date) * 1000);
-      if (!DRY) await api('inbound', { phone: r.handle, body: text, guid: r.guid, receivedAt: new Date(ms).toISOString() });
-      log('received from', String(r.handle).slice(-4));
+    const isPhone = /^\+?\d{10,15}$/.test(String(r.handle ?? '').replace(/[^\d+]/g, ''));
+    const ms = APPLE_EPOCH_MS + (Number(r.date) > 1e12 ? Number(r.date) / 1e6 : Number(r.date) * 1000);
+    if (Number(r.mine) === 0) {
+      if (text && isPhone) {
+        if (!DRY) await api('inbound', { phone: r.handle, body: text, guid: r.guid, receivedAt: new Date(ms).toISOString() });
+        log('received from', String(r.handle).slice(-4));
+      }
+    } else if (text && isPhone && Number(r.people) <= 1 && Number(r.reaction) === 0 && Number(r.item) === 0 && Number(r.err) === 0) {
+      // A text sent from Messages: the bridge's own sends are matched and skipped by the app; anything else is yours.
+      try {
+        if (!DRY) await api('sent', { phone: r.handle, body: text, guid: r.guid, sentAt: new Date(ms).toISOString() });
+      } catch (e) {
+        // An app that doesn't know this yet (HTTP 404) must not hold up incoming texts; anything else retries.
+        if (e?.status !== 404) throw e;
+      }
     }
     state.lastRowId = r.rowid;
     await saveState(state); // advance only after the app has the message, so a failure retries it

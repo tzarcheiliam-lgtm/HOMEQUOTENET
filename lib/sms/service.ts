@@ -304,6 +304,65 @@ export async function handleInbound(db: Db, input: InboundInput, deps: InboundDe
   return replyWithAgent(db, lead, deps, now);
 }
 
+/** Statuses where a text you send yourself stops the automatic texts (the assistant, follow-ups, workflow texts). */
+const AUTOMATED_STATUSES = ['active', 'handoff', 'closed'];
+/** How long after the bridge sent a text its copy can still show up in Messages as "from me". */
+const OWN_ECHO_MS = 2 * 3_600_000;
+
+/**
+ * A text sent from the Mac's Messages (or the iPhone on the same Apple ID) that the bridge didn't send: someone on the
+ * team texting a homeowner by hand. It goes into the conversation history, and the conversation is handed to a person
+ * so nothing automatic talks over them (same as "a person takes over" on the thread). Appointment reminders still go.
+ * Numbers HomeQuote never texted are ignored and never stored (the Mac's personal texts). Safe to repeat (guid).
+ */
+export async function recordOwnText(db: Db, input: InboundInput, now = new Date()): Promise<InboundResult> {
+  const phone = normalizeUsPhone(input.phone);
+  const raw = input.body.replace(/\u0000/g, '').trim();
+  const body = (ATTACHMENT_ONLY.test(raw) ? '[sent a photo or file]' : raw).slice(0, 1500);
+  if (!phone || !body || !input.guid) return { handled: false, reason: 'invalid' };
+  const { data: dup } = await db.from('sms_messages').select('id').eq('external_guid', input.guid).maybeSingle();
+  if (dup) return { handled: true, reason: 'duplicate' };
+  const { data: convo } = await db.from('sms_conversations').select('id,lead_id,prospect_id,status').eq('phone_e164', phone).order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (!convo) return { handled: false, reason: 'unknown_number' };
+  const c = convo as { id: string; lead_id: string | null; prospect_id?: string | null; status: string };
+  const sentAt = input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? new Date(input.receivedAt) : now;
+
+  // The bridge's own sends show up in Messages as "from me" too: match them to what it sent and just keep the guid.
+  const { data: recent } = await db.from('sms_messages').select('id,body,attachment_path,external_guid').eq('conversation_id', c.id).eq('direction', 'out')
+    .in('status', ['sending', 'sent']).is('external_guid', null).gte('created_at', new Date(sentAt.getTime() - OWN_ECHO_MS).toISOString())
+    .order('created_at', { ascending: false }).limit(30);
+  const rows = (recent ?? []) as { id: string; body: string | null; attachment_path: string | null }[];
+  // Exact match, or (for a long text Messages split or trimmed) one part of what the bridge sent.
+  const typed = normalizeBody(raw);
+  const sameText = (sent: string) => {
+    const t = normalizeBody(sent);
+    return t === typed || (typed.length >= 20 && t.length >= 20 && (t.includes(typed) || typed.includes(t)));
+  };
+  const ours = ATTACHMENT_ONLY.test(raw) ? rows.find((m) => m.attachment_path) : rows.find((m) => sameText(m.body ?? ''));
+  if (ours) {
+    await db.from('sms_messages').update({ external_guid: input.guid }).eq('id', ours.id);
+    return { handled: true, reason: 'bridge_sent' };
+  }
+
+  await db.from('sms_messages').insert({
+    conversation_id: c.id, lead_id: c.lead_id, ...(c.prospect_id ? { prospect_id: c.prospect_id } : {}),
+    direction: 'out', body, status: 'sent', ai: false, external_guid: input.guid, sent_at: sentAt.toISOString(), send_after: sentAt.toISOString(),
+  });
+  await db.from('sms_conversations').update({ last_outbound_at: sentAt.toISOString(), updated_at: now.toISOString() }).eq('id', c.id);
+  const said = `You texted them: “${body.slice(0, 300)}”`;
+  if (!AUTOMATED_STATUSES.includes(c.status)) {
+    await note(db, c.lead_id, said, { own_text: true });
+    return { handled: true, reason: 'recorded' };
+  }
+
+  await db.from('sms_conversations').update({ status: 'paused', updated_at: now.toISOString() }).eq('id', c.id);
+  // Anything automatic still waiting to go out: the assistant's texts, no-reply follow-ups, workflow texts.
+  await db.from('sms_messages').update({ status: 'failed', error: 'Cancelled: you texted them yourself' }).eq('conversation_id', c.id).eq('status', 'queued')
+    .or('ai.eq.true,reminder_kind.eq.no_reply,workflow_step_run_id.not.is.null');
+  await note(db, c.lead_id, `${said} The automatic texts (assistant replies, follow-ups, workflow texts) stopped for this conversation because you're texting them yourself. Appointment reminders still go out. To turn them back on, hand the conversation back to the assistant on the Texting thread.`, { own_text: true });
+  return { handled: true, reason: 'paused' };
+}
+
 /** "￼" is how a photo or file arrives through the Mac bridge. */
 const ATTACHMENT_ONLY = /^[\s\uFFFC]+$/;
 /** One alert per burst: they often send three texts in a row. */
