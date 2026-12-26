@@ -155,6 +155,8 @@ export async function saveReminderSettings(_prev: SmsActionState, fd: FormData):
     const everyDays = Number(f.everyDays ?? 3);
     if (f.keepGoing !== false && (!Number.isInteger(everyDays) || everyDays < 2 || everyDays > 30)) throw new Error('Keep texting every 2 to 30 days.');
     stored = {
+      texter: (String(raw.texter ?? '').replace(/[{}<>]/g, '').trim().split(/\s+/)[0] ?? '').slice(0, 30),
+      aiFollowups: raw.aiFollowups !== false,
       contractor: { enabled: c.enabled !== false, host: String(c.host ?? '').trim().slice(0, 40), brand: String(c.brand ?? '').trim().slice(0, 40), templates: cleanTemplates(c.templates, MEETING_STEPS) },
       homeowner: { enabled: h.enabled !== false, templates: cleanTemplates(h.templates, MEETING_STEPS) },
       followups: { enabled: f.enabled !== false, days: [...days].sort((a, b) => a - b), keepGoing: f.keepGoing !== false, everyDays: Number.isInteger(everyDays) ? everyDays : 3, templates: cleanTemplates(f.templates, FOLLOW_UP_STEPS) },

@@ -88,7 +88,7 @@ describe('a call booked on a HomeQuote calendar gets exactly one set of reminder
     await run(at('2026-10-22T17:35:00Z'));
     t = await outTexts(c.phone);
     expect(t.map((x) => x.reminder_step)).toEqual([null, 'day_before']);
-    expect(t[1].body).toBe('Hi Pat, Liam from HomeQuote here. Confirming your quick 10-minute call tomorrow at 10:30 AM. Reply YES to confirm or R to reschedule. Liam will call you from (747) 217-5713.');
+    expect(t[1].body).toBe('Hi Pat, Liam from HomeQuote here. Still good for your quick 10-minute call tomorrow at 10:30 AM? Just reply YES to confirm, or let me know if you need a different time. Liam will call you from (747) 217-5713.');
     await bridgeSends();
 
     // YES works for a calendar booking (the conversation was started by the booking text).

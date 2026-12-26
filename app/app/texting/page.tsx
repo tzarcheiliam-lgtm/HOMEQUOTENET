@@ -25,6 +25,8 @@ function reminderFormValue(raw: unknown): ReminderFormValue {
   const custom = <K extends string>(t: unknown, keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, typeof r(t)[k] === 'string' ? (r(t)[k] as string) : ''])) as Record<K, string>;
   const raw_ = r(raw);
   return {
+    texter: cfg.texter,
+    aiFollowups: cfg.aiFollowups,
     contractor: { enabled: cfg.contractor.enabled, host: String(r(raw_.contractor).host ?? ''), brand: String(r(raw_.contractor).brand ?? ''), templates: custom(r(raw_.contractor).templates, MEETING_STEPS) },
     homeowner: { enabled: cfg.homeowner.enabled, templates: custom(r(raw_.homeowner).templates, MEETING_STEPS) },
     followups: { enabled: cfg.followups.enabled, days: cfg.followups.days, keepGoing: cfg.followups.keepGoing, everyDays: cfg.followups.everyDays, templates: custom(r(raw_.followups).templates, FOLLOW_UP_STEPS) },

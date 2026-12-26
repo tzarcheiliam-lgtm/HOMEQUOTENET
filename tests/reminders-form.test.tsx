@@ -7,6 +7,8 @@ import { RemindersForm, type ReminderFormValue } from '@/components/texting/remi
 
 const blank = { booked: '', four_days: '', day_before: '', morning_of: '', two_hours: '', no_show: '' };
 const value: ReminderFormValue = {
+  texter: 'Liam',
+  aiFollowups: true,
   contractor: { enabled: true, host: '', brand: '', templates: blank },
   homeowner: { enabled: true, templates: { ...blank, booked: 'Hi {first_name}, {host} here. See you {when}.' } },
   followups: { enabled: true, days: [1, 3, 7], keepGoing: false, everyDays: 3, templates: { first: '', second: '', final: '', nudge: '', nudge_last: '' } },

@@ -12,7 +12,14 @@ import { notifyAdmins } from './health-notify';
 import { DEFAULT_ZONES, MAX_AI_TURNS } from './config';
 import { handleLeadReminderReply, handleProspectReply } from './reminder-replies';
 import { isAcknowledgment } from './reminder-config';
-import { alertTeam } from './reminders';
+import { alertTeam, loadReminderConfig } from './reminders';
+import { DEFAULT_TEXTER } from './reminder-config';
+
+/** The person homeowner texts are signed by ("it's Liam with Pool Masters"); blank: the company name alone. */
+async function texterName(db: Db): Promise<string | null> {
+  const cfg = await loadReminderConfig(db).catch(() => null);
+  return (cfg ? cfg.texter : DEFAULT_TEXTER) || null;
+}
 import { isLive, loadSettings, note, phoneInUse, queue, sentToday, voiceSourceFor, type Db, type VoiceSource } from './core';
 import { isClearYes, VOICE_NOTE_BUCKET, VOICE_NOTE_HISTORY, voiceLinkLine, voiceOfferMessage } from './voice-note';
 import { signVisitGrant, visitUrl } from './visit-link';
@@ -126,7 +133,7 @@ async function startSmsForLeadInner(db: Db, leadId: string, now: Date): Promise<
     const template = (co?.openingTemplate?.trim() || settings.opening_template?.trim()) || null;
     const opening = voice
       ? voiceOfferMessage({ template: voice.offerTemplate, firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry) })
-      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry), template });
+      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: projectLabel(snap.industry), template, texterName: await texterName(db) });
     await queue(db, convo as { id: string; lead_id: string }, opening, { ai: false, sendAfter: when });
     await note(db, leadId, `Automatic text queued${when > now ? ` for ${when.toISOString()} (outside texting hours)` : ''}.`);
     return { started: true, conversationId: convo.id as string };
@@ -184,7 +191,7 @@ async function startSmsForMetaLeadInner(db: Db, leadId: string, now: Date, sourc
     const when = nextEligible(now, zones, { startHour: settings.window_start_hour, endHour: settings.window_end_hour }) ?? now;
     const opening = voice
       ? voiceOfferMessage({ template: voice.offerTemplate, firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers) })
-      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers) });
+      : openingMessage({ firstName: lead.first_name as string | null, senderName: sender, project: metaProject(answers), texterName: await texterName(db) });
     await queue(db, convo as { id: string; lead_id: string }, opening, { ai: false, sendAfter: when });
     await note(db, leadId, `Automatic text queued${when > now ? ` for ${when.toISOString()} (outside texting hours)` : ''}.`);
     return { started: true, conversationId: convo.id as string };
@@ -684,7 +691,7 @@ async function replyWithAgent(db: Db, c: { id: string; lead_id: string; sender_n
   let result: AgentResult;
   try {
     result = await (deps.agent ?? runSmsAgent)({
-      senderName: c.sender_name, firstName, project,
+      senderName: c.sender_name, texter: await texterName(db), firstName, project,
       extraInstructions, openTimes: forAgent(options), voiceOffer,
       // One zone for the whole conversation: the one the offered times are written in, else the homeowner's.
       clock: { now, timeZone: options.visit?.timeZone ?? options.call?.timeZone ?? resolveZones({ state: lead?.state as string | null, zip: lead?.zip as string | null })?.[0] ?? BUSINESS_TZ },

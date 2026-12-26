@@ -2,13 +2,19 @@
  * Reminder and follow-up settings (sms_settings.reminder_config) with the built-in wording. Pure, so the Texting page
  * can preview it. Anything missing or invalid in the stored JSON falls back to the defaults below.
  */
-import { finalizeOutbound } from './rules';
+import { finalizeOutbound, signingTexter, withoutTexter } from './rules';
 import type { FollowUpStep, MeetingStep } from './reminder-plan';
 
-export const REMINDER_PLACEHOLDERS = ['{first_name}', '{host}', '{brand}', '{business}', '{how}', '{when}', '{day}', '{time}', '{project}', '{sender}'] as const;
+export const REMINDER_PLACEHOLDERS = ['{first_name}', '{texter}', '{host}', '{brand}', '{business}', '{how}', '{when}', '{day}', '{time}', '{project}', '{sender}'] as const;
+/** Who the homeowner texts are signed by when the settings don't say ("it's Liam with Pool Masters"). */
+export const DEFAULT_TEXTER = 'Liam';
 export const MAX_REMINDER_TEMPLATE = 320;
 
 export interface ReminderConfig {
+  /** The person's first name homeowner texts come from ("it's Liam with Pool Masters"). Blank: the company name alone. */
+  texter: string;
+  /** The AI writes each homeowner follow-up from their form answers and the chat so far; the fixed lines are the fallback. */
+  aiFollowups: boolean;
   contractor: { enabled: boolean; host: string; brand: string; templates: Record<MeetingStep, string> };
   homeowner: { enabled: boolean; templates: Record<MeetingStep, string> };
   /** keepGoing: after the follow-up days, keep texting every `everyDays` until they reply, book or text STOP. */
@@ -35,6 +41,8 @@ export interface RecoveryConfig {
 export const RECOVERY_KEYS = ['speedAlert', 'noShow', 'heldPrompt', 'missedCall', 'unbooked'] as const satisfies readonly (keyof RecoveryConfig)[];
 
 export const DEFAULT_REMINDER_CONFIG: ReminderConfig = {
+  texter: DEFAULT_TEXTER,
+  aiFollowups: true,
   contractor: {
     enabled: true,
     host: 'Liam',
@@ -53,12 +61,12 @@ export const DEFAULT_REMINDER_CONFIG: ReminderConfig = {
     // {how} is "free estimate visit" for an on-site visit, or e.g. "quick 10-minute call" for a call booked on a
     // HomeQuote calendar (lib/sms/reminders.ts homeownerHow).
     templates: {
-      booked: "Hi {first_name}, it's {host}. Your {how} is set for {when}. Reply R anytime if you need a different time.",
-      four_days: 'Hi {first_name}, {host} here. Just a reminder that your {how} is coming up {when}.',
-      day_before: 'Hi {first_name}, {host} here. Confirming your {how} {when}. Reply YES to confirm or R to reschedule.',
-      morning_of: 'Good morning {first_name}! Just a reminder about your {how} {when}. - {host}',
-      two_hours: "Hi {first_name}, {host} here. Your {how} is {when}. Talk soon!",
-      no_show: 'Hi {first_name}, {host} here. Sorry we missed you {when}. Want to set up a new time? Just reply with a day that works.',
+      booked: "Hi {first_name}, it's {texter} with {host}. Your {how} is set for {when}. If anything comes up, just text me here and we'll find a better time.",
+      four_days: 'Hey {first_name}, {texter} with {host}. Just a heads-up, your {how} is coming up {when}. Still good for you?',
+      day_before: 'Hi {first_name}, {texter} with {host} here. Still good for your {how} {when}? Just reply YES to confirm, or let me know if you need a different time.',
+      morning_of: 'Morning {first_name}! Just a reminder, your {how} is {when}. - {texter}',
+      two_hours: 'Hi {first_name}, {texter} here. Your {how} is {when}. Talk soon!',
+      no_show: "Hi {first_name}, {texter} with {host}. Sorry we missed you {when}. Want to find a new time? Just text me a day that works.",
     },
   },
   followups: {
@@ -68,11 +76,11 @@ export const DEFAULT_REMINDER_CONFIG: ReminderConfig = {
     keepGoing: true,
     everyDays: 3,
     templates: {
-      first: 'Hi {first_name}, just following up on your {project} request. Would a quick call or text be easier?',
-      second: '{first_name}, {sender} here. Still thinking about your {project}? Happy to answer questions or set up a free estimate.',
-      final: "Hi {first_name}, I'll close out your {project} request for now. If you'd still like a free estimate, just reply here anytime.",
-      nudge: 'Hi {first_name}, just checking in. Still interested in setting up your free estimate?',
-      nudge_last: "Last check-in from {sender}. Reply anytime if you'd like to set up your free estimate.",
+      first: "Hey {first_name}, {texter} with {sender} again. Just making sure my text didn't get buried. Still want help with your {project}?",
+      second: "Hi {first_name}, it's {texter}. Any questions about your {project} I can answer? Happy to set up a free estimate whenever you're ready.",
+      final: "Hi {first_name}, {texter} here. I'll close out your {project} request for now. If you'd still like a free estimate, just text me anytime.",
+      nudge: 'Hey {first_name}, {texter} again. Still want to get that free estimate on the calendar?',
+      nudge_last: "Hi {first_name}, last one from me for now. Whenever you're ready for the free estimate, just text me here. - {texter}",
     },
   },
   unconfirmedAlert: true,
@@ -110,6 +118,8 @@ export function reminderConfig(raw: unknown): ReminderConfig {
   const days = Array.isArray(f.days) ? f.days.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 30) : [];
   const sortedDays = [...new Set(days)].sort((a, b) => a - b).slice(0, 3);
   return {
+    texter: typeof r.texter === 'string' ? (r.texter.replace(/[{}<>]/g, '').trim().split(/\s+/)[0] ?? '').slice(0, 30) : d.texter,
+    aiFollowups: bool(r.aiFollowups, d.aiFollowups),
     contractor: { enabled: bool(c.enabled, d.contractor.enabled), host: text(c.host, d.contractor.host, 40), brand: text(c.brand, d.contractor.brand, 40), templates: templates(c.templates, d.contractor.templates) },
     homeowner: { enabled: bool(h.enabled, d.homeowner.enabled), templates: templates(h.templates, d.homeowner.templates) },
     followups: {
@@ -123,12 +133,15 @@ export function reminderConfig(raw: unknown): ReminderConfig {
   };
 }
 
-export type ReminderVars = Partial<Record<'first_name' | 'host' | 'brand' | 'business' | 'how' | 'when' | 'day' | 'time' | 'project' | 'sender', string | null>>;
+export type ReminderVars = Partial<Record<'first_name' | 'texter' | 'host' | 'brand' | 'business' | 'how' | 'when' | 'day' | 'time' | 'project' | 'sender', string | null>>;
 
 /** Fill a template. Missing values read naturally ("there", "project"); links are removed and the text is capped. */
 export function renderReminder(template: string, vars: ReminderVars): string {
-  const fallback: Record<string, string> = { first_name: 'there', project: 'project', how: 'call' };
-  const out = template.replace(/\{([a-z_]+)\}/g, (_m, k: string) => {
+  const company = vars.host?.trim() || vars.sender?.trim() || vars.brand?.trim() || '';
+  const texter = signingTexter(vars.texter, company);
+  vars = { ...vars, texter };
+  const fallback: Record<string, string> = { first_name: 'there', project: 'project', how: 'call', texter: company };
+  const out = withoutTexter(template, texter).replace(/\{([a-z_]+)\}/g, (_m, k: string) => {
     const v = (vars as Record<string, string | null | undefined>)[k];
     return v && v.trim() ? v.trim() : fallback[k] ?? '';
   });

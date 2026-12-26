@@ -284,7 +284,7 @@ describe('voice note and visit link (real migrations, PGlite)', () => {
     expect((await q(`select status from public.leads where id=$1`, [l.leadId]))[0].status).toBe('appointment_set');
 
     const confirm = (await outs(l.leadId)).find((m) => m.reminder_step === 'booked')!;
-    expect(confirm.body).toMatch(/^You're all set Rachel! Free estimate visit with Valley Kitchens on .+ We'll text the day before to confirm\./);
+    expect(confirm.body).toMatch(/^Perfect, you're all set Rachel! Your free estimate with Valley Kitchens is .+ I'll text you the day before\./);
     const c = await convo(l.leadId);
     expect(c).toMatchObject({ status: 'handoff', mode: 'text' });
     expect(c.summary).toMatch(/^Full kitchen remodel/);
@@ -303,7 +303,7 @@ describe('voice note and visit link (real migrations, PGlite)', () => {
     const tenAmPdt = new Date(`${local}T10:05:00-07:00`);
     for (const t of [tenAmPdt, tenAm]) await runTextReminders(sb, { now: t });
     const reminder = (await outs(l.leadId)).find((m) => m.reminder_step === 'day_before');
-    expect(reminder?.body).toMatch(/Reply YES to confirm or R to reschedule/);
+    expect(reminder?.body).toMatch(/Just reply YES to confirm, or let me know if you need a different time/);
   });
 
   it('books a quick call when no contractor is on the lead yet, and refuses bad links and taken times', async () => {

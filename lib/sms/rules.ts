@@ -29,10 +29,27 @@ export function finalizeOutbound(text: string, max = 320): string {
 
 export const SENDER_HOUSE = 'HomeQuote';
 
-/** The first text's wording. {first_name}, {sender} and {project} are filled in per lead. */
+/**
+ * No person's name to sign with: "it's {texter} with Pool Masters" reads "it's Pool Masters" (the {texter} fill-in then
+ * falls back to the company name), so turning the name off never leaves "Pool Masters with Pool Masters".
+ */
+/** The person's name to sign with, or null when there is none or the company name already has it ("Liam at HomeQuote"). */
+export function signingTexter(texter: string | null | undefined, company: string | null | undefined): string | null {
+  const t = texter?.trim();
+  if (!t) return null;
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'iu').test(company ?? '') ? null : t;
+}
+
+export function withoutTexter(template: string, texter: string | null | undefined): string {
+  if (texter?.trim()) return template;
+  return template.replace(/\{texter\} (with|from) (?=\{(host|sender|brand|business)\})/g, '');
+}
+
+/** The first text's wording. {first_name}, {texter} (the person texting), {sender} and {project} are filled in per lead. */
 export const DEFAULT_OPENING_TEMPLATE =
-  "Hey {first_name}, it's {sender}. Just got your {project} request. Easier to hop on a quick call, or want to just knock it out here over text?";
-export const OPENING_PLACEHOLDERS = ['{first_name}', '{sender}', '{project}'] as const;
+  "Hey {first_name}, it's {texter} with {sender}. Saw your {project} request come in. Easier to hop on a quick call, or just knock it out here over text?";
+export const OPENING_PLACEHOLDERS = ['{first_name}', '{texter}', '{sender}', '{project}'] as const;
 export const MAX_OPENING_TEMPLATE = 300;
 
 /** Why an opening template can't be used, or null when it can. It must say who is texting. */
@@ -47,17 +64,19 @@ export function openingTemplateProblem(template: string): string | null {
 }
 
 /** Fills a template for one lead. Missing first name reads "there"; missing project reads "project". */
-export function renderOpening(template: string | null | undefined, input: { firstName?: string | null; senderName: string; project?: string | null }): string {
+export function renderOpening(template: string | null | undefined, input: { firstName?: string | null; senderName: string; project?: string | null; texterName?: string | null }): string {
   const t = template?.trim() && !openingTemplateProblem(template) ? template.trim() : DEFAULT_OPENING_TEMPLATE;
-  const out = t
+  const texter = signingTexter(input.texterName, input.senderName);
+  const out = withoutTexter(t, texter)
     .replaceAll('{first_name}', input.firstName?.trim() || 'there')
+    .replaceAll('{texter}', texter || input.senderName)
     .replaceAll('{sender}', input.senderName)
     .replaceAll('{project}', input.project?.trim() || 'project');
   return finalizeOutbound(out, 400);
 }
 
 /** The first text. Deterministic (not AI). Consent and STOP language are on the form, so it stays short and casual; STOP replies are still honored. */
-export function openingMessage(input: { firstName?: string | null; senderName: string; project?: string | null; template?: string | null }): string {
+export function openingMessage(input: { firstName?: string | null; senderName: string; project?: string | null; template?: string | null; texterName?: string | null }): string {
   return renderOpening(input.template, input);
 }
 

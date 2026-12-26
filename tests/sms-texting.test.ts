@@ -176,7 +176,7 @@ describe('starting a conversation', () => {
     await q(`update public.contractors set texting_enabled=true where id=$1`, [contractorId]);
     expect((await startSmsForLead(sb, leadId, T)).started).toBe(true);
     expect((await q(`select sender_name from public.sms_conversations where lead_id=$1`, [leadId]))[0].sender_name).toBe('Acme Baths');
-    expect((await messages(leadId))[0].body).toContain("it's Acme Baths");
+    expect((await messages(leadId))[0].body).toContain("it's Liam with Acme Baths");
   });
 
   it('uses the house sender name set on the Texting page', async () => {
@@ -633,7 +633,7 @@ describe('Meta Pages owned by a contractor', () => {
     expect((await startSmsForMetaLead(sb, leadId, T, { contractorId, senderName: 'Pool Masters' })).started).toBe(true);
     const [c] = await q(`select sender_name, contractor_id from public.sms_conversations where lead_id=$1`, [leadId]);
     expect(c).toMatchObject({ sender_name: 'Pool Masters', contractor_id: contractorId });
-    expect((await messages(leadId))[0].body).toContain("it's Pool Masters");
+    expect((await messages(leadId))[0].body).toContain("it's Liam with Pool Masters");
   });
 
   it('follows the contractor texting rules: off at the network level or for the contractor means no text', async () => {
