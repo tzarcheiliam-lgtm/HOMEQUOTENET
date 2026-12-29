@@ -31,6 +31,11 @@ describe('Google Maps search errors', () => {
     expect((await failure()).message).toContain('usage limit');
   });
 
+  it('says when the daily limit is used up and when it resets', async () => {
+    answer(Response.json({ error: { message: "Quota exceeded for quota metric 'SearchTextRequest' and limit 'SearchTextRequest per day'" } }, { status: 429 }));
+    expect((await failure()).message).toContain('resets at midnight Pacific');
+  });
+
   it('copes with an error page that is not JSON', async () => {
     answer(new Response('<html>Bad gateway</html>', { status: 502 }));
     const e = await failure();

@@ -18,7 +18,7 @@ const biz = (over: Partial<SourcedBusiness>): SourcedBusiness => ({
   primaryType: 'roofing_contractor', rating: 4.5, reviewCount: 10, businessStatus: 'OPERATIONAL', mapsUrl: null, ...over,
 });
 
-const h = vi.hoisted(() => ({ keys: { google: true, yelp: true }, googleCalls: 0, yelpCalls: 0 }));
+const h = vi.hoisted(() => ({ keys: { google: true, yelp: true }, googleCalls: 0, yelpCalls: 0, googleFailsFrom: Infinity, googleNew: null as null | Record<string, unknown> }));
 
 vi.mock('@/lib/prospecting/google-places', () => ({
   PROVIDER_ID: 'google_places',
@@ -26,7 +26,8 @@ vi.mock('@/lib/prospecting/google-places', () => ({
   isConfigured: () => h.keys.google,
   searchText: async (_q: string, onPage: (r: SourcedBusiness[]) => Promise<boolean | void>) => {
     h.googleCalls += 1;
-    await onPage(h.googleCalls === 1 ? [biz({})] : []);
+    if (h.googleCalls >= h.googleFailsFrom) throw Object.assign(new Error('Daily limit used up'), { detail: 'Google Places 429: quota' });
+    await onPage(h.googleCalls === 1 ? [biz(h.googleNew ?? {})] : []);
     return 1;
   },
 }));
@@ -129,5 +130,24 @@ describe('runRefresh with several sources', () => {
     expect(h.googleCalls).toBe(0);
     expect(events.some((e) => e.type === 'progress' && String(e.message).startsWith('Time limit reached'))).toBe(true);
     expect(events.at(-1)).toMatchObject({ type: 'done', added: 0 });
+  });
+
+  it('keeps what a lone source found before its limit was reached', async () => {
+    h.googleCalls = 0;
+    h.googleFailsFrom = 2;
+    h.googleNew = { externalId: 'g9', name: 'Glendale Roof Co', phone: '(818) 555-0199', website: null };
+    const events = await refresh(['google_places']);
+    expect(events.at(-1)).toMatchObject({ type: 'done', added: 1, stopped: 'Daily limit used up' });
+    const { rows } = await db.query(`select status, added_count, error from public.prospect_refresh_runs order by started_at desc limit 1`);
+    expect(rows[0]).toMatchObject({ status: 'completed', added_count: 1, error: 'Stopped early: Google Places 429: quota' });
+  });
+
+  it('still fails when the source is refused before finding anything', async () => {
+    h.googleCalls = 0;
+    h.googleFailsFrom = 1;
+    const events = await refresh(['google_places']);
+    expect(events.at(-1)).toMatchObject({ type: 'error', message: 'Daily limit used up' });
+    const { rows } = await db.query(`select status, error from public.prospect_refresh_runs order by started_at desc limit 1`);
+    expect(rows[0]).toMatchObject({ status: 'failed', error: 'Google Places 429: quota' });
   });
 });

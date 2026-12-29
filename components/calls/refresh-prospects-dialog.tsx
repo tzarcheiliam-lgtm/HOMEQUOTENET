@@ -26,7 +26,7 @@ type Phase = 'form' | 'running' | 'done' | 'not_configured' | 'error';
 interface Summary {
   added: number;
   duplicates: number;
-  unqualified: number;
+  unqualified: number; stopped?: string;
 }
 
 export function RefreshProspectsDialog({
@@ -105,7 +105,7 @@ export function RefreshProspectsDialog({
           const ev = JSON.parse(line);
           if (ev.type === 'progress') setMessages((m) => [...m, ev.message]);
           else if (ev.type === 'done') {
-            setSummary({ added: ev.added, duplicates: ev.duplicates, unqualified: ev.unqualified });
+            setSummary({ added: ev.added, duplicates: ev.duplicates, unqualified: ev.unqualified, stopped: ev.stopped });
             setPhase('done');
             finished = true;
             router.refresh(); // the table behind the dialog picks up the new rows
@@ -335,6 +335,12 @@ export function RefreshProspectsDialog({
                   </p>
                   <p className="mt-1 tabular-nums">{summary.duplicates} duplicates skipped</p>
                   <p className="tabular-nums">{summary.unqualified} unqualified businesses skipped</p>
+                  {summary.stopped ? (
+                    <p className="mt-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <span>The search stopped early, but everything it found was kept. {summary.stopped}</span>
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 
