@@ -49,8 +49,8 @@ describe('picking times to offer', () => {
     const three = threeSpread(t, LA);
     expect(three.map((x) => x.label)).toEqual(['Thu, Oct 29 at 9:00 AM', 'Fri, Oct 30 at 9:00 AM', 'Sat, Oct 31 at 9:00 AM']);
     expect(joinTimes(three)).toBe('Thu, Oct 29 at 9:00 AM, Fri, Oct 30 at 9:00 AM or Sat, Oct 31 at 9:00 AM');
-    expect(takenText(three)).toMatch(/^Ah, that time just got taken\. I can do Thu, Oct 29 at 9:00 AM, .* Which works\?$/);
-    expect(takenText([])).toMatch(/Someone from the team will text you shortly/);
+    expect(takenText(three)).toMatch(/^Ah, someone just grabbed that time, sorry! I can do Thu, Oct 29 at 9:00 AM, .* Which works\?$/);
+    expect(takenText([])).toMatch(/I'll text you shortly with a few new times/);
   });
 
   it('labels in the given zone', () => {
@@ -59,9 +59,9 @@ describe('picking times to offer', () => {
 
   it('writes short confirmations with the exact time', () => {
     const v = visitBookedText({ firstName: 'Amber Lee', label: 'Tue, Nov 3 at 9:00 AM', who: 'Pool Masters' });
-    expect(v).toBe("You're all set Amber! Free estimate visit with Pool Masters on Tue, Nov 3 at 9:00 AM. We'll text the day before to confirm. Need a different time? Just reply R.");
+    expect(v).toBe("Perfect, you're all set Amber! Your free estimate with Pool Masters is Tue, Nov 3 at 9:00 AM. I'll text you the day before. If anything comes up, just text me here.");
     const c = callBookedText({ firstName: null, label: 'Tue, Nov 3 at 9:15 AM', who: 'Liam from Pool Masters', minutes: 10, fromPhone: '(747) 217-5713', callerFirstName: 'Liam' });
-    expect(c).toBe("You're booked: a quick 10-minute call with Liam from Pool Masters, Tue, Nov 3 at 9:15 AM. Liam will call you at this number from (747) 217-5713. Need a different time? Just reply R.");
+    expect(c).toBe("You're booked: a quick 10-minute call with Liam from Pool Masters, Tue, Nov 3 at 9:15 AM. Liam will call you at this number from (747) 217-5713. If anything comes up, just text me here.");
     for (const s of [v, c]) expect(s.length).toBeLessThanOrEqual(300);
   });
 
@@ -149,7 +149,7 @@ describe('booking over text (real migrations, PGlite)', () => {
     expect((await q(`select status from public.leads where id=$1`, [c.leadId]))[0].status).toBe('appointment_set');
 
     const last = (await outs(c.leadId)).at(-1);
-    expect(last.body).toBe(`You're all set Amber! Free estimate visit with Pool Masters LA on ${pick.label}. We'll text the day before to confirm. Need a different time? Just reply R.`);
+    expect(last.body).toBe(`Perfect, you're all set Amber! Your free estimate with Pool Masters LA is ${pick.label}. I'll text you the day before. If anything comes up, just text me here.`);
     // Filed as the "booked" reminder text: the reminder runner won't send another, and YES / R work right away.
     expect(last).toMatchObject({ reminder_kind: 'home_appointment', reminder_step: 'booked', reminder_ref: appt.id });
     expect((await q(`select status from public.sms_reminders where ref_id=$1 and step='booked'`, [appt.id]))[0].status).toBe('queued');
@@ -176,7 +176,7 @@ describe('booking over text (real migrations, PGlite)', () => {
     const r = await text(c.from, 'the first one', reply({ book_slot: pick.id }));
     expect(r.reason).toBe('slot_taken');
     const last = (await outs(c.leadId)).at(-1).body as string;
-    expect(last).toMatch(/^Ah, that time just got taken\. I can do .+ Which works\?$/);
+    expect(last).toMatch(/^Ah, someone just grabbed that time, sorry! I can do .+ Which works\?$/);
     expect(last).not.toContain(pick.label);
     expect(await q(`select 1 from public.appointments where assignment_id=$1`, [c.assignmentId])).toHaveLength(0);
     expect((await q(`select status from public.sms_conversations where lead_id=$1`, [c.leadId]))[0].status).toBe('active');

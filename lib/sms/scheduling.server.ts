@@ -91,13 +91,17 @@ type CallBase = Omit<CallOption, 'times'> & { slots: Span[] };
 async function visitBase(db: Db, c: Convo, now: Date): Promise<VisitBase | null> {
   const assignment = await openAssignment(db, c.lead_id, c.contractor_id ?? null);
   if (!assignment) return null;
+  return visitBaseFor(db, assignment, c.sender_name, now);
+}
+
+async function visitBaseFor(db: Db, assignment: { id: string; contractor_id: string }, senderName: string, now: Date): Promise<VisitBase | null> {
   const from = now.getTime();
   const to = from + LOOKAHEAD_DAYS * 86_400_000;
   const ctx = await loadAvailabilityContext(assignment.contractor_id, from, to, { db: db as any });
   const slots = bookableSlots({ ...ctx, nowMs: from }, from, to, { stepMinutes: 60 }).filter((s) => s.startMs >= from + MIN_LEAD_MS);
   if (!slots.length) return null;
   const { data: co } = await db.from('contractors').select('name,texting_sender_name').eq('id', assignment.contractor_id).maybeSingle();
-  const who = ((co as any)?.texting_sender_name?.trim() || (co as any)?.name || c.sender_name).slice(0, 60);
+  const who = ((co as any)?.texting_sender_name?.trim() || (co as any)?.name || senderName).slice(0, 60);
   return { kind: 'visit', contractorId: assignment.contractor_id, assignmentId: assignment.id, who, timeZone: ctx.settings.timezone, slots };
 }
 
@@ -131,6 +135,22 @@ async function visitOption(db: Db, c: Convo, now: Date): Promise<VisitOption | n
   if (!base) return null;
   const { slots, ...rest } = base;
   const times = pickOpenTimes(slots, 'visit', base.timeZone, now.getTime());
+  return times.length ? { ...rest, times } : null;
+}
+
+/**
+ * New times for a visit that is already booked (the homeowner asks to move it by text): the same contractor's open
+ * visit times on the appointment's own assignment (it is "appointment_set" by then, so not an open assignment), minus
+ * the time they already have. Null when the contractor has nothing open.
+ */
+export async function loadRescheduleTimes(db: Db, appt: { assignmentId: string; scheduledAt: string }, senderName: string, now: Date): Promise<VisitOption | null> {
+  const { data: asg } = await db.from('lead_assignments').select('id,contractor_id').eq('id', appt.assignmentId).maybeSingle();
+  if (!asg) return null;
+  const base = await visitBaseFor(db, asg as { id: string; contractor_id: string }, senderName, now);
+  if (!base) return null;
+  const current = Date.parse(appt.scheduledAt);
+  const { slots, ...rest } = base;
+  const times = pickOpenTimes(slots.filter((x) => x.startMs !== current), 'visit', base.timeZone, now.getTime());
   return times.length ? { ...rest, times } : null;
 }
 

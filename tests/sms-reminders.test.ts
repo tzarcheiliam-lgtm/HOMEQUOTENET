@@ -10,9 +10,9 @@ const push = vi.fn(async (...args: any[]) => (void args, { recipients: 0, notifi
 vi.mock('@/lib/notifications/service', () => ({ sendPushNotification: (i: any) => push(i) }));
 
 import { describeWhen, planFollowUps, planMeetingReminders, planNoShow } from '@/lib/sms/reminder-plan';
-import { DEFAULT_REMINDER_CONFIG, isConfirmReply, isRescheduleReply, reminderConfig, reminderTemplateProblem, renderReminder } from '@/lib/sms/reminder-config';
+import { DEFAULT_REMINDER_CONFIG, isAcknowledgment, isConfirmReply, isRescheduleReply, reminderConfig, reminderTemplateProblem, renderReminder } from '@/lib/sms/reminder-config';
 import { reminderChip } from '@/lib/sms/reminder-status';
-import { runTextReminders } from '@/lib/sms/reminders';
+import { runTextReminders, supersededAppointments } from '@/lib/sms/reminders';
 import { handleInbound } from '@/lib/sms/service';
 
 const LA = 'America/Los_Angeles';
@@ -75,6 +75,19 @@ describe('reminder wording and replies', () => {
   it.each(['yes', 'Y', 'Yes!', 'ok', 'confirmed', '👍', 'See you then'])('%j confirms', (t) => expect(isConfirmReply(t)).toBe(true));
   it.each(['yes but can we move it', 'who is this', 'no'])('%j does not confirm', (t) => expect(isConfirmReply(t)).toBe(false));
   it.each(['R', 'reschedule', "I can't make it tomorrow", 'need a new time'])('%j asks to reschedule', (t) => expect(isRescheduleReply(t)).toBe(true));
+  it.each(['ok', 'Thanks!', 'thank you', 'got it', '👍', 'Liked “Hi Juliana, it\'s Pool Masters LA.”', 'Loved “See you then”'])('%j is just an acknowledgment', (t) => expect(isAcknowledgment(t)).toBe(true));
+  it.each(['After 5 PM will be available tomorrow.', 'I am here waiting', '13332 Sunflower ct Moreno Valley Ca 92553', 'Send me a receipt', '\uFFFC'])('%j needs a person', (t) => expect(isAcknowledgment(t)).toBe(false));
+  it('treats two live visits a day apart on one lead as one booking made twice (the newest wins)', () => {
+    const base = { status: 'scheduled', leadId: 'L1' };
+    const got = supersededAppointments([
+      { ...base, id: 'bot', scheduledAt: '2026-12-21T17:00:00Z', createdAt: '2026-12-18T21:51:24Z' },
+      { ...base, id: 'staff', scheduledAt: '2026-12-21T19:00:00Z', createdAt: '2026-12-19T05:37:44Z' },
+      { ...base, id: 'followup', scheduledAt: '2027-01-05T19:00:00Z', createdAt: '2026-12-19T06:00:00Z' },
+      { ...base, id: 'cancelled', status: 'cancelled', scheduledAt: '2026-12-21T18:00:00Z', createdAt: '2026-12-20T00:00:00Z' },
+      { ...base, id: 'other-lead', leadId: 'L2', scheduledAt: '2026-12-21T17:00:00Z', createdAt: '2026-12-01T00:00:00Z' },
+    ]);
+    expect([...got]).toEqual(['bot']);
+  });
   it('shows the right chip on a meeting', () => {
     const at = (m: number) => new Date(T.getTime() + m * 60_000).toISOString();
     expect(reminderChip([{ step: 'booked', status: 'queued', created_at: at(0) }, { step: 'day_before', status: 'queued', created_at: at(5) }], null)).toEqual({ label: 'Day-before reminder sent', tone: 'muted' });
@@ -90,7 +103,7 @@ const q = async (sql: string, p?: unknown[]) => (await db.query<any>(sql, p)).ro
 let n = 0;
 const at = (iso: string) => new Date(iso);
 const run = (now: Date) => runTextReminders(sb, { now });
-const texts = (phone: string) => q(`select m.body, m.reminder_step, m.status from public.sms_messages m join public.sms_conversations c on c.id=m.conversation_id where c.phone_e164=$1 and m.direction='out' order by m.created_at`, [phone]);
+const texts = (phone: string) => q(`select m.body, m.reminder_step, m.status, m.ai from public.sms_messages m join public.sms_conversations c on c.id=m.conversation_id where c.phone_e164=$1 and m.direction='out' order by m.created_at`, [phone]);
 
 async function meeting(opts: { at?: string; disposition?: string; contact?: string | null; partner?: string | null } = {}) {
   n++;
@@ -205,13 +218,95 @@ describe('homeowner appointment reminders', () => {
     await q(`insert into public.appointments(id, assignment_id, scheduled_at, created_at) values ($1,$2,'2026-10-23T22:00:00Z',$3)`, [appt, asg, T.toISOString()]);
     await run(T);
     const phone = '+18185550777';
-    expect((await texts(phone))[0].body).toBe("Hi Sam, it's Pool Masters. Your free estimate visit is set for Friday, Oct 23 at 3:00 PM. Reply R anytime if you need a different time.");
+    expect((await texts(phone))[0].body).toBe("Hi Sam, it's Liam with Pool Masters. Your free estimate visit is set for Friday, Oct 23 at 3:00 PM. If anything comes up, just text me here and we'll find a better time.");
     await run(at('2026-10-22T17:05:00Z'));
     expect((await texts(phone)).at(-1)!.reminder_step).toBe('day_before');
     const r = await handleInbound(sb, { phone, body: 'yes', guid: `g-${randomUUID()}` }, { now: () => at('2026-10-22T17:30:00Z') });
     expect(r.reason).toBe('reminder_confirmed');
     const notes = await q(`select body from public.lead_activities where lead_id=$1 order by created_at`, [leadId]);
     expect(notes.map((x) => x.body).join('\n')).toContain('Confirmed the visit');
+  });
+});
+
+describe('homeowner replies the assistant does not answer (Dec 2026 fixes)', () => {
+  const admin = randomUUID();
+  beforeAll(async () => {
+    await q(`insert into auth.users(id, email) values ($1, 'boss@x.test')`, [admin]);
+    // The auth trigger creates the profile; make it an active admin.
+    await q(`update public.profiles set role='admin', is_active=true, account_status='active' where id=$1`, [admin]);
+  });
+  let k = 0;
+  async function visit(when: string, created = T.toISOString()) {
+    k++;
+    const leadId = randomUUID(); const coId = randomUUID(); const asg = randomUUID(); const appt = randomUUID();
+    const phone = `(818) 555-06${String(10 + k).padStart(2, '0')}`;
+    await q(`insert into public.leads(id, first_name, last_name, phone, state, status) values ($1,'Jim','Coombs',$2,'CA','appointment_set')`, [leadId, phone]);
+    await q(`insert into public.contractors(id, name) values ($1,'Pool Masters LA')`, [coId]);
+    await q(`insert into public.lead_assignments(id, lead_id, contractor_id) values ($1,$2,$3)`, [asg, leadId, coId]);
+    await q(`insert into public.appointments(id, assignment_id, scheduled_at, created_at) values ($1,$2,$3,$4)`, [appt, asg, when, created]);
+    return { leadId, asg, appt, phone: `+1${phone.replace(/\D/g, '')}` };
+  }
+  const say = (phone: string, body: string, now: Date) => handleInbound(sb, { phone, body, guid: `g-${randomUUID()}` }, { now: () => now });
+  const textAlerts = () => push.mock.calls.filter((c) => String(c[0].title).startsWith('Text from'));
+
+  it('"ok" to a text that did not ask for YES gets no "you\'re all set" and pages nobody', async () => {
+    const v = await visit('2026-10-23T22:00:00Z');
+    await run(T); // the "booked" text: "Reply R anytime…"
+    const r = await say(v.phone, 'Sounds good', at('2026-10-21T19:10:00Z'));
+    expect(r.reason).toBe('reminder_acknowledged');
+    expect((await texts(v.phone)).map((t) => t.reminder_step)).toEqual(['booked']);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('confirms once; a second yes, or a yes after the visit started, sends nothing', async () => {
+    const v = await visit('2026-10-23T22:00:00Z');
+    await run(at('2026-10-22T17:05:00Z'));
+    expect((await say(v.phone, 'Yes', at('2026-10-22T17:30:00Z'))).reason).toBe('reminder_confirmed');
+    expect((await say(v.phone, 'Ok', at('2026-10-22T18:00:00Z'))).reason).toBe('reminder_acknowledged');
+    expect((await texts(v.phone)).filter((t) => t.body.startsWith("You're all set"))).toHaveLength(1);
+
+    const late = await visit('2026-10-23T20:00:00Z'); // 1:00 PM
+    await run(at('2026-10-22T17:05:00Z'));
+    expect((await say(late.phone, 'Okay', at('2026-10-23T20:21:00Z'))).reason).toBe('reminder_acknowledged');
+    expect((await texts(late.phone)).some((t) => t.body.startsWith("You're all set"))).toBe(false);
+  });
+
+  it('"After 5 PM…" then "Ok" is not a yes to 9 AM: a person is paged once for the burst, nothing automatic is sent', async () => {
+    const v = await visit('2026-10-23T16:00:00Z'); // 9:00 AM
+    await run(at('2026-10-22T17:05:00Z'));
+    await q(`update public.sms_conversations set status='handoff' where phone_e164=$1`, [v.phone]);
+    await say(v.phone, 'After 5 PM will be available tomorrow.', at('2026-10-22T23:42:00Z'));
+    const r = await say(v.phone, 'Ok', at('2026-10-22T23:48:00Z'));
+    expect(r.reason).toBe('status_handoff');
+    expect((await texts(v.phone)).some((t) => t.body.startsWith("You're all set"))).toBe(false);
+    expect(await q(`select id from public.sms_reminders where ref_id=$1 and step='confirmed'`, [v.appt])).toHaveLength(0);
+    const alerts = textAlerts();
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0][0]).toMatchObject({ title: 'Text from Jim Coombs', url: `/app/leads/${v.leadId}` });
+    expect(alerts[0][0].body).toContain('After 5 PM will be available tomorrow.');
+    expect(alerts[0][0].userIds).toContain(admin);
+  });
+
+  it('a text in a conversation a person owns pages the team; thanks and reactions do not', async () => {
+    const v = await visit('2026-10-23T18:00:00Z');
+    await run(T);
+    await q(`update public.sms_conversations set status='handoff' where phone_e164=$1`, [v.phone]);
+    await say(v.phone, 'Liked “Your free estimate visit is set”', at('2026-10-21T19:20:00Z'));
+    await say(v.phone, 'Thanks!', at('2026-10-21T19:21:00Z'));
+    expect(textAlerts()).toHaveLength(0);
+    await say(v.phone, "we were supposed to have a pool inspection at 11 but I've not seen anybody yet", at('2026-10-23T18:30:00Z'));
+    expect(textAlerts()).toHaveLength(1);
+    expect(textAlerts()[0][0].body).toContain("not seen anybody yet");
+  });
+
+  it('two live visits on one lead a few hours apart: reminders only for the newest', async () => {
+    const v = await visit('2026-10-23T16:00:00Z', T.toISOString()); // the assistant's 9 AM
+    const second = randomUUID();
+    await q(`insert into public.appointments(id, assignment_id, scheduled_at, created_at) values ($1,$2,'2026-10-23T18:00:00Z',$3)`, [second, v.asg, new Date(T.getTime() + H).toISOString()]);
+    await run(at('2026-10-22T17:05:00Z'));
+    const out = await texts(v.phone);
+    expect(out.filter((t) => t.reminder_step === 'day_before')).toHaveLength(1);
+    expect(out.find((t) => t.reminder_step === 'day_before')!.body).toContain('tomorrow at 11:00 AM');
   });
 });
 
@@ -227,7 +322,7 @@ describe('calls booked on a HomeQuote calendar (0070)', () => {
     await run(at('2026-10-22T14:05:00Z')); // 10:05 AM in the homeowner's own zone (New York)
     const out = await texts('+18185550788');
     expect(out.map((o) => o.reminder_step)).toEqual(['day_before']);
-    expect(out[0].body).toBe('Hi Kim, Liam from HomeQuote here. Confirming your quick 10-minute call tomorrow at 6:00 PM. Reply YES to confirm or R to reschedule. Liam will call you from (747) 217-5713.');
+    expect(out[0].body).toBe('Hi Kim, Liam from HomeQuote here. Still good for your quick 10-minute call tomorrow at 6:00 PM? Just reply YES to confirm, or let me know if you need a different time. Liam will call you from (747) 217-5713.');
   });
 });
 
@@ -267,7 +362,9 @@ describe('homeowner follow-ups when they never reply', () => {
     }
     const out = await texts('+18185550677');
     expect(out.map((o) => o.reminder_step)).toEqual([null, 'first', 'second', 'keep_1', 'keep_2', 'keep_3']);
-    for (const o of out.slice(3)) expect(o.body).toMatch(/Text STOP to stop these\.$/);
+    // How to stop them on the first keep-going text and every third after it; not on every one.
+    expect(out.slice(3).map((o) => /Text STOP and I'll stop texting\.$/.test(o.body))).toEqual([true, false, false]);
+    for (const o of out.slice(3)) expect(o.ai).toBe(false); // no key in tests: the fixed lines
     expect(new Set(out.slice(3).map((o) => o.body)).size).toBe(3); // a different line each time
     expect((await q(`select status from public.sms_conversations where id=$1`, [c.id]))[0].status).toBe('active');
 
@@ -276,6 +373,49 @@ describe('homeowner follow-ups when they never reply', () => {
     await run(new Date(T.getTime() + 16 * D + 5 * 60_000));
     await run(new Date(T.getTime() + 19 * D + 5 * 60_000));
     expect((await texts('+18185550677')).filter((o) => o.reminder_step?.startsWith('keep_'))).toHaveLength(3);
+  });
+
+  it('the AI writes each follow-up when it can; a text that fails a guardrail, or wording the owner changed, goes out as the fixed line', async () => {
+    const leadId = randomUUID();
+    await q(`insert into public.leads(id, first_name, last_name, phone, state, status, answers) values ($1,'Bo','Ray','(818) 555-0699','CA','new',$2)`, [leadId, JSON.stringify({ project: 'Bathroom remodel', timeline: 'In the next 3 months' })]);
+    const [c] = await q(`insert into public.sms_conversations(lead_id, sender_name, phone_e164, status) values ($1,'Pool Masters','+18185550699','active') returning id`, [leadId]);
+    await q(`insert into public.sms_messages(conversation_id, lead_id, direction, body, status, sent_at, created_at) values ($1,$2,'out','Hey Bo','sent',$3,$3)`, [c.id, leadId, T.toISOString()]);
+    const seen: any[] = [];
+    const writeFollowUp = vi.fn(async (i: any) => {
+      seen.push(i);
+      if (i.step === 'first') return 'Hey Bo, did my text get buried? Still want help with the bathroom remodel?';
+      if (i.step === 'second') return 'Call me at (818) 555-1234, I can do $500 off this week!'; // fails: phone number, money
+      return ['Bo, still dreaming about that new bathroom? No rush at all.', 'Hey Bo, any more thoughts on the remodel?'][i.n - 1];
+    });
+    for (const d of [1, 3, 7, 10]) {
+      await runTextReminders(sb, { now: new Date(T.getTime() + d * D + 5 * 60_000), writeFollowUp });
+      await q(`update public.sms_messages set status='sent', sent_at=created_at where status='queued'`);
+    }
+    const out = (await texts('+18185550699')).slice(1);
+    expect(out.map((o) => [o.reminder_step, o.ai])).toEqual([['first', true], ['second', false], ['keep_1', true], ['keep_2', true]]);
+    expect(out[0].body).toBe('Hey Bo, did my text get buried? Still want help with the bathroom remodel?');
+    expect(out[1].body).toBe("Hi Bo, it's Liam. Any questions about your bathroom remodel I can answer? Happy to set up a free estimate whenever you're ready.");
+    expect(out[2].body).toBe("Bo, still dreaming about that new bathroom? No rush at all. Text STOP and I'll stop texting.");
+    // A repeat of an earlier text is never sent: the guardrail drops it for the fixed line.
+    await runTextReminders(sb, { now: new Date(T.getTime() + 13 * D + 5 * 60_000), writeFollowUp: async () => 'Hey Bo, any more thoughts on the remodel?' });
+    expect((await texts('+18185550699')).at(-1)).toMatchObject({ reminder_step: 'keep_3', ai: false });
+    expect(out[3].body).not.toMatch(/STOP/);
+    // It writes as Liam with Pool Masters, from what they put on the form and the conversation so far.
+    expect(seen[0]).toMatchObject({ step: 'first', texter: 'Liam', company: 'Pool Masters', firstName: 'Bo', known: { project: 'Bathroom remodel', timeline: 'In the next 3 months' } });
+    expect(seen[0].history).toEqual([{ role: 'us', text: 'Hey Bo' }]);
+    expect(seen[2].history.map((t: any) => t.text)).toContain('Hey Bo, did my text get buried? Still want help with the bathroom remodel?');
+
+    // Wording the owner wrote on the Texting page is sent as written; switching the AI off sends the fixed lines.
+    await q(`update public.sms_settings set reminder_config=$1 where id`, [JSON.stringify({ followups: { templates: { first: 'Hi {first_name}, {texter} here, any update?' } } })]);
+    const leadB = randomUUID();
+    await q(`insert into public.leads(id, first_name, last_name, phone, state, status) values ($1,'Cal','Ng','(818) 555-0698','CA','new')`, [leadB]);
+    const [cb] = await q(`insert into public.sms_conversations(lead_id, sender_name, phone_e164, status) values ($1,'HomeQuote','+18185550698','active') returning id`, [leadB]);
+    await q(`insert into public.sms_messages(conversation_id, lead_id, direction, body, status, sent_at, created_at) values ($1,$2,'out','Hey Cal','sent',$3,$3)`, [cb.id, leadB, T.toISOString()]);
+    writeFollowUp.mockClear();
+    await runTextReminders(sb, { now: new Date(T.getTime() + 1 * D + 5 * 60_000), writeFollowUp });
+    expect((await texts('+18185550698')).at(-1)!.body).toBe('Hi Cal, Liam here, any update?');
+    expect(writeFollowUp).not.toHaveBeenCalled();
+    await q(`update public.sms_settings set reminder_config='{}' where id`);
   });
 
   it('stops keeping on once the lead is booked or moved on', async () => {

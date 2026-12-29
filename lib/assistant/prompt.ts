@@ -48,7 +48,7 @@ export interface RequestFacts {
 /** Per-request facts, separate from the stable prompt. */
 export function volatileContext(f: RequestFacts): string {
   return [
-    `Current date/time: ${f.nowLabel} (${f.tz}).`,
+    `Current date/time: ${f.nowLabel} (${f.tz}). Every time you read or write is in ${f.tz}; the user may be traveling in another time zone (e.g. Bali), so never convert to their device's time.`,
     `User role: ${f.role}.`,
     `Page the user is on: ${f.page}.`,
     f.selected

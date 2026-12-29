@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { saveSmsSettings, type SmsActionState } from '@/lib/actions/sms';
 
-export function SmsSettingsForm({ settings }: { settings: { window_start_hour: number; window_end_hour: number; daily_cap: number; contractor_funnels_enabled: boolean; first_text_delay_minutes?: number; max_ai_turns?: number; max_ai_replies_per_day?: number } }) {
+export function SmsSettingsForm({ settings }: { settings: { window_start_hour: number; window_end_hour: number; daily_cap: number; contractor_funnels_enabled: boolean; first_text_delay_minutes?: number; first_text_delay_seconds?: number; reply_delay_seconds?: number; max_ai_turns?: number; max_ai_replies_per_day?: number } }) {
   const [state, action, pending] = useActionState<SmsActionState, FormData>(saveSmsSettings, undefined);
   const f = (name: string, label: string, v: number, hint: string) => (
     <div className="space-y-1.5"><Label htmlFor={name}>{label}</Label><Input id={name} name={name} type="number" inputMode="numeric" defaultValue={v} /><p className="text-xs text-muted-foreground">{hint}</p></div>
@@ -19,7 +19,10 @@ export function SmsSettingsForm({ settings }: { settings: { window_start_hour: n
         {f('daily_cap', 'Texts per 24 hours (all)', settings.daily_cap, 'A safety ceiling')}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        {f('first_text_delay_minutes', 'Wait before the first text (minutes)', settings.first_text_delay_minutes ?? 0, '0 = right away. A short pause can feel less robotic.')}
+        {f('first_text_delay_seconds', 'Wait before the first text (seconds)', settings.first_text_delay_seconds ?? (settings.first_text_delay_minutes ?? 0) * 60, 'After they submit the form. 0 = right away; 20 feels like a person saw it come in.')}
+        {f('reply_delay_seconds', 'Wait before each reply (seconds)', settings.reply_delay_seconds ?? 5, 'Counted from when their text arrives, so answers don’t land instantly. Up to 120.')}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
         {f('max_ai_replies_per_day', 'Assistant replies per 24 hours (all)', settings.max_ai_replies_per_day ?? 150, 'Caps AI spend. Past this, conversations go to you.')}
         {f('max_ai_turns', 'Assistant replies per lead (max)', settings.max_ai_turns ?? 14, 'After this many it hands the conversation to you.')}
       </div>

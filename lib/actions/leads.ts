@@ -27,7 +27,7 @@ import { DEFAULT_TZ } from '@/components/calls/format';
 import type { ActivityType, LeadStatus } from '@/lib/types';
 
 export type LeadFormState =
-  | { error?: string; success?: boolean }
+  | { error?: string; success?: boolean; existingAppointment?: string }
   | undefined;
 
 // --- internal helpers -------------------------------------------------------
@@ -693,6 +693,19 @@ export async function scheduleAppointment(
   }
 
   const supabase = await createClient();
+
+  // The lead already has a live visit (often one the texting assistant booked): booking another silently left both on
+  // the calendar and the homeowner got reminders for two times. Ask first: replace it, or keep both on purpose.
+  const existingChoice = str(formData, 'existing_appointment');
+  // Staff see the whole lead; a contractor only its own assignment (never another company's booking).
+  const existing = await liveAppointments(isStaff && leadId ? { leadId } : { assignmentId });
+  if (existing.length && existingChoice !== 'replace' && existingChoice !== 'keep') {
+    return {
+      error: `This lead already has ${existing.length === 1 ? 'an appointment' : 'appointments'} on ${existing.map((a) => formatWhen(a.scheduled_at)).join(' and ')}. Choose whether the new time replaces it.`,
+      existingAppointment: existing.map((a) => formatWhen(a.scheduled_at)).join(' and '),
+    };
+  }
+
   const { data: created, error } = await supabase.from('appointments').insert({
     assignment_id: assignmentId,
     scheduled_at: new Date(startMs).toISOString(),
@@ -704,6 +717,14 @@ export async function scheduleAppointment(
     created_by: await currentUserId(),
   }).select('id').single();
   if (error) return { error: error.message };
+
+  if (existing.length && existingChoice === 'replace' && created?.id) {
+    // Service role: the earlier appointment may sit on another assignment of the same lead.
+    await createAdminClient().from('appointments')
+      .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancel_reason: 'Replaced by a new appointment' })
+      .in('id', existing.map((a) => a.id));
+    if (leadId) await recordActivity(leadId, 'appointment', `Replaced the appointment on ${existing.map((a) => formatWhen(a.scheduled_at)).join(' and ')} with ${formatWhen(new Date(startMs).toISOString())}`);
+  }
 
   if (overridden) {
     // Service role: audit_logs is insert-restricted to admins by RLS, but setters may override too.
@@ -738,6 +759,31 @@ export async function scheduleAppointment(
   flushCalendarSyncSoon();
   runTextRemindersSoon();
   return { success: true };
+}
+
+/** Open appointments (scheduled / rescheduled, not yet more than 2 hours past) on one assignment or any of a lead's. */
+async function liveAppointments(scope: { leadId: string } | { assignmentId: string }): Promise<{ id: string; scheduled_at: string }[]> {
+  const db = createAdminClient();
+  let ids: string[] = [];
+  if ('assignmentId' in scope) ids = [scope.assignmentId];
+  else {
+    const { data: asg } = await db.from('lead_assignments').select('id').eq('lead_id', scope.leadId);
+    ids = ((asg ?? []) as { id: string }[]).map((a) => a.id);
+  }
+  if (!ids.length) return [];
+  const { data } = await db.from('appointments').select('id,scheduled_at')
+    .in('assignment_id', ids).in('status', ['scheduled', 'rescheduled'])
+    .gte('scheduled_at', new Date(Date.now() - 2 * 3_600_000).toISOString())
+    .order('scheduled_at', { ascending: true });
+  return ((data ?? []) as { id: string; scheduled_at: string | null }[]).filter((a): a is { id: string; scheduled_at: string } => !!a.scheduled_at);
+}
+
+/** "Mon, Dec 21 at 9:00 AM" in the workspace zone. */
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: DEFAULT_TZ, weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: DEFAULT_TZ, hour: 'numeric', minute: '2-digit' }).format(d);
+  return `${day} at ${time}`;
 }
 
 export async function updateAppointmentStatus(

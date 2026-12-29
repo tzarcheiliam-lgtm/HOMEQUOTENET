@@ -39,23 +39,21 @@ describe('pitch config', () => {
   it('matches the owner pricing sheet: one recommended package, setup fees, terms and all-in ranges', () => {
     expect(TIERS.filter((t) => t.recommended).map((t) => t.id)).toEqual(['managed']);
     expect(TIERS.map((t) => [t.name, t.price, t.setup, t.term])).toEqual([
-      ['Growth Starter', 1500, 500, 'month-to-month'],
-      ['Managed Growth', 2997, 750, 'month-to-month'],
-      ['Full Pipeline', 4997, 1500, '3-month minimum'],
+      ['Managed Growth', 2000, 750, 'month-to-month'],
+      ['Growth + AI Caller', 4000, 1500, '3-month minimum'],
     ]);
     expect(TIERS.map(allIn)).toEqual([
-      { min: 3000, max: 4500 },
-      { min: 4497, max: 5997 },
-      { min: 6497, max: 7997 },
+      { min: 3500, max: 5000 },
+      { min: 5500, max: 7000 },
     ]);
   });
 
-  it('the 10-in-90 credit is on Managed Growth and Full Pipeline, never Growth Starter', () => {
-    const row = COMPARISON.flatMap((g) => g.rows).find((r) => r.feature.startsWith('10 qualified in 90 days'));
-    expect(row?.tiers).toEqual(['managed', 'pipeline']);
-    expect(TIERS.find((t) => t.id === 'starter')?.callout.text).toMatch(/No appointment guarantee/);
+  it('the 10-in-90 credit is on both packages, and only the AI caller rows are extra', () => {
+    const rows = COMPARISON.flatMap((g) => g.rows);
+    expect(rows.find((r) => r.feature.startsWith('10 qualified in 90 days'))?.tiers).toEqual(['managed', 'pipeline']);
+    expect(rows.filter((r) => !r.tiers.includes('managed')).every((r) => COMPARISON.find((g) => g.title === 'AI caller')?.rows.includes(r))).toBe(true);
     const faq = FAQS.find((f) => f.q === 'Are appointments guaranteed?');
-    expect(faq?.a).toMatch(/Managed Growth and Full Pipeline/);
+    expect(faq?.a).toMatch(/Both packages/);
     expect(faq?.decision).toBeUndefined();
   });
 
