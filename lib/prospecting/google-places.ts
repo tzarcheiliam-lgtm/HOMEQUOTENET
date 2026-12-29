@@ -67,6 +67,31 @@ interface PlacesResponse {
   error?: { message?: string; status?: string };
 }
 
+/**
+ * Google refused or failed the search. `message` is what the caller reads: it
+ * must not sound like their own HomeQuote access was taken away, which Google's
+ * raw "The caller does not have permission" does. `detail` is Google's own
+ * answer, kept on the run row for whoever fixes the key.
+ */
+export class PlacesSearchError extends Error {
+  readonly detail: string;
+  constructor(status: number, googleMessage?: string) {
+    super(placesErrorMessage(status));
+    this.name = 'PlacesSearchError';
+    this.detail = `Google Places ${status}: ${googleMessage ?? 'no message'}`;
+  }
+}
+
+function placesErrorMessage(status: number): string {
+  if (status === 429) {
+    return 'Google Maps search has hit its usage limit. Your HomeQuote account is fine. Try again later.';
+  }
+  if (status >= 500) {
+    return 'Google Maps search is having trouble right now. Your HomeQuote account is fine. Try again in a few minutes.';
+  }
+  return 'Google Maps search is down: Google is refusing our connection. Your HomeQuote account is fine. An admin needs to check the Google Cloud billing and API key.';
+}
+
 function component(p: PlacesResult, type: string): string | null {
   const c = p.addressComponents?.find((a) => a.types?.includes(type));
   return c?.longText ?? c?.shortText ?? null;
@@ -128,10 +153,11 @@ export async function searchText(
       signal: opts.signal,
     });
     requests += 1;
-    const body = (await res.json()) as PlacesResponse;
     if (!res.ok) {
-      throw new Error(body.error?.message ?? `Places API error ${res.status}`);
+      const failed = (await res.json().catch(() => null)) as PlacesResponse | null;
+      throw new PlacesSearchError(res.status, failed?.error?.message);
     }
+    const body = (await res.json()) as PlacesResponse;
     const stop = await onPage((body.places ?? []).map(toSourced));
     if (stop === true) break;
     if (!body.nextPageToken) break;

@@ -337,7 +337,9 @@ export async function runRefresh(
     await emit({ type: 'done', added, duplicates, unqualified, runId });
   } catch (e) {
     const message = (e as Error).message;
-    await finish({ status: 'failed', error: message });
+    // The run row keeps the provider's own words; the person sees plain ones.
+    const detail = (e as { detail?: string }).detail;
+    await finish({ status: 'failed', error: detail ?? message });
     await emit({ type: 'error', message, runId });
   }
 }
