@@ -76,13 +76,16 @@ interface PlacesResponse {
 export class PlacesSearchError extends Error {
   readonly detail: string;
   constructor(status: number, googleMessage?: string) {
-    super(placesErrorMessage(status));
+    super(placesErrorMessage(status, googleMessage));
     this.name = 'PlacesSearchError';
     this.detail = `Google Places ${status}: ${googleMessage ?? 'no message'}`;
   }
 }
 
-function placesErrorMessage(status: number): string {
+function placesErrorMessage(status: number, googleMessage = ''): string {
+  if (status === 429 && /per day/i.test(googleMessage)) {
+    return "Today's Google Maps search limit is used up. It resets at midnight Pacific. Your HomeQuote account is fine.";
+  }
   if (status === 429) {
     return 'Google Maps search has hit its usage limit. Your HomeQuote account is fine. Try again later.';
   }

@@ -57,7 +57,7 @@ export const DRY_LIMIT = 4;
 
 export type ProgressEvent =
   | { type: 'progress'; message: string }
-  | { type: 'done'; added: number; duplicates: number; unqualified: number; runId: string }
+  | { type: 'done'; added: number; duplicates: number; unqualified: number; runId: string; /** Why a source stopped early; what it had found was still added. */ stopped?: string }
   | { type: 'not_configured'; envVar: string; provider: string; runId: string }
   | { type: 'error'; message: string; runId?: string };
 
@@ -219,6 +219,7 @@ export async function runRefresh(
 
     const bySource: Record<string, number> = {};
     const skipped: string[] = [];
+    const details: string[] = []; // the providers' own words, for the run row
     const deadline = Date.now() + (req.budgetMs ?? SEARCH_BUDGET_MS);
     let outOfTime = false;
     for (const source of selected) {
@@ -266,9 +267,13 @@ export async function runRefresh(
           });
         } catch (e) {
           // One source failing (bad key, quota) must not sink the others.
-          if (selected.length === 1) throw e;
-          skipped.push(`${source.label}: ${(e as Error).message}`);
-          await progress(`${source.label} stopped (${(e as Error).message}); carrying on with the others.`);
+          // Neither may it throw away listings already found (and paid for).
+          if (selected.length === 1 && accepted.length === 0) throw e;
+          const why = (e as Error).message;
+          skipped.push(selected.length === 1 ? why : `${source.label}: ${why}`);
+          details.push((e as { detail?: string }).detail ?? why);
+          const last = source === selected[selected.length - 1];
+          await progress(`${source.label} stopped early. ${last ? 'Keeping what was found.' : 'Carrying on with the others.'}`);
           break;
         }
         const n = accepted.length > beforeQuery ? 0 : (dry.get(countyKey) ?? 0) + 1;
@@ -280,7 +285,9 @@ export async function runRefresh(
       }
       bySource[source.id] = accepted.length - before;
     }
-    if (accepted.length === 0 && skipped.length === selected.length) throw new Error(skipped.join(' · '));
+    if (accepted.length === 0 && skipped.length === selected.length) {
+      throw Object.assign(new Error(skipped.join(' · ')), { detail: details.join(' · ') });
+    }
     for (const source of selected) {
       if (bySource[source.id] !== undefined) await progress(`${source.label}: ${bySource[source.id]} new`);
     }
@@ -327,6 +334,7 @@ export async function runRefresh(
       duplicate_count: duplicates,
       unqualified_count: unqualified,
       fetched_count: fetched,
+      ...(details.length ? { error: `Stopped early: ${details.join(' · ')}` } : {}),
     });
     await supabase.from('audit_logs').insert({
       actor_id: me.id,
@@ -334,7 +342,7 @@ export async function runRefresh(
       target_user_id: null,
       metadata: { run_id: runId, niche: niche.label, callers: callerIds, markets: req.markets ?? null, sources: selected.map((x) => x.id), by_source: bySource, added, duplicates, unqualified, reasons },
     });
-    await emit({ type: 'done', added, duplicates, unqualified, runId });
+    await emit({ type: 'done', added, duplicates, unqualified, runId, ...(skipped.length ? { stopped: skipped.join(' · ') } : {}) });
   } catch (e) {
     const message = (e as Error).message;
     // The run row keeps the provider's own words; the person sees plain ones.
