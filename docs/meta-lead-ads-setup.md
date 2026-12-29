@@ -133,10 +133,10 @@ this notice; wording for Instant Form disclosures; retention of the stored ident
 
 | | Legacy Builders LA | Earthcare Pools |
 |---|---|---|
-| HomeQuote contractor | `9eab25b9-f687-44fc-a121-657714dae64c` (Legacy Builders LA) | **none yet**: no Earthcare contractor exists in the CRM |
+| HomeQuote contractor | `9eab25b9-f687-44fc-a121-657714dae64c` (Legacy Builders LA) | `8240b54e-f664-45d4-bb55-c0b47acbfdd5` (Earthcare Pools, created 2026-12-29) |
 | Facebook Page | not looked up yet (Business Settings of business `1724476392603425`) | `362916334406119` |
 | Ad account | `1781971392861950` | `4734097863574187` (HomeQuote business `980967591353451`) |
-| Page added to `/app/integrations/meta` | no | no (needs the contractor first) |
+| Page added to `/app/integrations/meta` | no | no (add it with the contractor once Page access is approved) |
 | Page token env var | `META_PAGE_ACCESS_TOKEN_<legacy page id>`: not set | `META_PAGE_ACCESS_TOKEN_362916334406119`: not set |
 | Subscribed to `leadgen` | no | no: waiting for the client to approve HomeQuote's Page access |
 | Test lead | not run | not run |
