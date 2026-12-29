@@ -147,8 +147,10 @@ Steps for each Page, in order:
    `pages_read_engagement`. If the permission screen says **Advanced access** or **Business Verification** is needed, stop: Liam requests it.
 2. Vercel → Production env → add `META_PAGE_ACCESS_TOKEN_<page id>` with that token (sensitive), redeploy.
 3. `/app/integrations/meta` → add the Page ID with its contractor and sender name, save.
-4. Subscribe: `META_PAGE_ACCESS_TOKEN=<that token> node scripts/meta-subscribe-page.mjs <page id>` (run on a machine with the
-   token; never paste it in chat). Check with `GET /<page id>/subscribed_apps`.
+4. Subscribe: on `/app/integrations/meta`, the saved Page's row shows **Leads subscription** (checked live with the token in
+   Vercel) and a **Subscribe Page to leads** button. It adds `leadgen` to the HomeQuote app's subscription on that Page, keeping
+   any fields it already had, and writes a `meta_setup_log` row. No token leaves Vercel. (The CLI fallback,
+   `scripts/meta-subscribe-page.mjs`, needs the token on the machine running it.)
 5. Lead Ads Testing Tool → that Page and form → create a lead. Expect it in HomeQuote within a minute under the contractor, with
    `source=meta`, form ID, Page ID and Meta lead ID; then "Re-submit"/re-deliver and confirm no second lead; then delete the test lead.
 
