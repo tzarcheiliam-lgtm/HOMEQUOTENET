@@ -641,7 +641,7 @@ or secrets by design).
 - **Meta (Facebook/Instagram) Lead Ads** — `lib/integrations/meta.ts`,
   webhook at `app/api/integrations/meta/webhook`, HMAC-signature verified
   (`tests/meta-signature.test.ts`). Settings UI at `/app/integrations/meta`.
-  Hardened (migration 0035, NOT yet applied to production as of this edit): the webhook
+  Hardened (migration 0035; its columns and `uq_leads_meta_external` are in production, checked 2026-12-29): the webhook
   returns 5xx when Graph retrieval fails so Meta redelivers (never acknowledges a lead it
   couldn't fetch); the token travels in the Authorization header; secrets resolve from env
   (`META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN`, `META_WEBHOOK_VERIFY_TOKEN`,
@@ -650,6 +650,14 @@ or secrets by design).
   (unique index `uq_leads_meta_external`); contact matching is conservative (both email+phone,
   or one + compatible name; otherwise a new lead flagged "possible duplicate"); custom answers
   land in `leads.answers` and map to `timeline`/`budget_range`/`project_description`.
+  **Field mapping (2026-12-29):** custom questions are matched by key in this order: ownership ("do you own the home…") stays
+  in `answers` only (it used to be appended to `project_description`); a location question ("what city or ZIP is the project
+  in?") fills `city`/`zip` when the standard fields are absent; then timeline; budget (now also "investment", "cost",
+  "afford"); project (now also "planning", remodel/kitchen/bath/ADU/addition/build words). Multiple-choice option keys
+  are shown as words (`readableAnswer`: `1-3_months` → "1-3 months", `asap` → "ASAP"); typed text is untouched and the raw
+  key stays in the intake event. A standard field whose column another field already filled (`work_email` next to `email`,
+  `address` next to `street_address`, the consent text) now goes into `answers` instead of being dropped, and a city typed
+  into the ZIP box becomes `city`. Tests: `tests/meta-leadgen.test.ts` (uses Pool Masters' live question keys).
   Webhook hardening (2026-10-26): a disabled/missing Meta integration answers 503 (not 200) so Meta redelivers; a failed Graph retrieval also writes a `lead_intake_events` error row; the raw payload stored is the webhook value merged with the Graph lead (includes `field_data`). `scripts/meta-subscribe-page.mjs` subscribes the app to the Page's `leadgen` field. Auto-text: see the SMS section (SMS_META_LEADS). Still missing: backfill via `GET /{form-id}/leads`, no-leads alert.
   **Multiple Pages (2026-10-26):** `integrations.config.pages` is a list of `{page_id, label, contractor_id, sender_name}` (the legacy single `config.page_id` still works and is merged in; `resolveMetaPages`). With no Pages configured any Page is accepted (as before); otherwise a lead from an unlisted Page is skipped with a 2xx and a `lead_intake_events` row (`status='skipped'`) so it is visible. Each Page's leads are fetched with its own token from the Vercel env var `META_PAGE_ACCESS_TOKEN_<page id>` (`resolveMetaPageToken`), falling back to the shared `META_PAGE_ACCESS_TOKEN`/`config.page_access_token`; a missing or rejected token is a 500 plus an `error` intake row (Meta redelivers). A Page with a `contractor_id` is passed to `ingestLead` as `ctx.contractorId`/`ctx.senderName`: the lead gets a `lead_assignments` row with that contractor's active pricing agreement (same as `save_funnel_session` for contractor funnels; emails nobody), its intake activity is scoped with `contractor_id`, and duplicate matching only merges into leads already assigned to that contractor. Admins manage Pages on `/app/integrations/meta` (`saveMetaPages` action, `components/integrations/meta-pages-form.tsx`); tokens are never shown or stored there, only whether the env var is set. Tests: `tests/meta-webhook-route.test.ts`, `tests/meta-intake-matching.test.ts`.
   Tests: `meta-leadgen`, `meta-webhook-route`, `meta-intake-matching`.
@@ -657,7 +665,7 @@ or secrets by design).
   migration 0035) and reused by the server Schedule event; `META_TEST_EVENT_CODE` (temporary!) ALSO shows
   server events in Meta's Test Events - but Meta documents that test-coded events still feed the dataset (not a sandbox). Setup + test checklist: `docs/meta-lead-ads-setup.md`;
   duplicate-id pre-check: `supabase/scripts/meta-duplicate-leads.sql`.
-  Migration 0036 (NOT applied yet): `funnel_sessions.measurement_allowed` persists the visitor's advertising-measurement choice;
+  Migration 0036 (its column is in production, checked 2026-12-29): `funnel_sessions.measurement_allowed` persists the visitor's advertising-measurement choice;
   the session route gates every server Meta event and fbp/fbc storage on it (default per `consentMode` when never recorded; fails
   safe if the write fails). `save_funnel_session` contact matching is now conservative: reuse only on same email+phone (or one + same
   first name), open lead, <30 days, identical answers; otherwise a new lead flagged "possible duplicate" (never merged/modified).
