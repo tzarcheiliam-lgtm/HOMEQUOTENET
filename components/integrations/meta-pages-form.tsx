@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { saveMetaPages, type IntegrationState } from '@/lib/actions/integrations';
+import { MetaPageSubscriptionStatus } from '@/components/integrations/meta-page-subscription';
 
 export type MetaPageRow = {
   page_id: string;
@@ -29,6 +30,8 @@ export function MetaPagesForm({
   const [state, action, pending] = useActionState<IntegrationState, FormData>(saveMetaPages, undefined);
   const [rows, setRows] = useState<(MetaPageRow & { key: number })[]>(pages.map((p, i) => ({ ...p, key: i })));
   const [next, setNext] = useState(pages.length);
+  // Only a Page already saved on the server can be checked or subscribed.
+  const saved = new Set(pages.map((p) => p.page_id));
 
   return (
     <form action={action} className="space-y-4">
@@ -78,6 +81,13 @@ export function MetaPagesForm({
             <Button type="button" variant="ghost" size="sm" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
               <Trash2 className="mr-1 size-4" /> Remove
             </Button>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-4">
+            {saved.has(r.page_id) ? (
+              <MetaPageSubscriptionStatus pageId={r.page_id} />
+            ) : (
+              <p className="text-xs text-muted-foreground">Save Pages, then subscribe this Page to leads here.</p>
+            )}
           </div>
         </div>
       ))}

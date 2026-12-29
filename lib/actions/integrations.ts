@@ -2,9 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/auth';
 import { ingestLead } from '@/lib/integrations/intake';
-import { normalizeMetaValue, META_PAGE_ID_RE } from '@/lib/integrations/meta';
+import { normalizeMetaValue, META_PAGE_ID_RE, resolveMetaPages, resolveMetaPageToken, resolveMetaSecrets } from '@/lib/integrations/meta';
+import { checkPageLeadgen, subscribePageLeadgen } from '@/lib/integrations/meta-page-subscription';
 
 export type IntegrationState = { error?: string; success?: string } | undefined;
 
@@ -102,6 +104,59 @@ export async function saveMetaPages(
 
   revalidatePath('/app/integrations/meta');
   return { success: 'Pages saved.' };
+}
+
+export type MetaPageSubscription =
+  | { status: 'subscribed' | 'not_subscribed'; fields: string[]; message: string }
+  | { status: 'error'; message: string };
+
+/** A Page saved on the Meta integration, and the token it reads from the env. Never returns the token to the browser. */
+async function savedMetaPage(pageId: string) {
+  if (!META_PAGE_ID_RE.test(pageId)) return { error: 'Enter the numeric Facebook Page ID.' } as const;
+  const supabase = await createClient();
+  const { data: integration } = await supabase
+    .from('integrations')
+    .select('id, secret, config')
+    .eq('provider', 'meta')
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!integration) return { error: 'The Meta integration is missing.' } as const;
+  const page = resolveMetaPages(integration.config as Record<string, unknown>).find((p) => p.page_id === pageId);
+  if (!page) return { error: 'Save this Page first, then subscribe it.' } as const;
+  const token = resolveMetaPageToken(pageId, resolveMetaSecrets(integration as { secret: string | null; config: Record<string, unknown> | null }).accessToken);
+  return { page, token } as const;
+}
+
+// Is this saved Page sending its Instant Form leads to our webhook? (admin only, read-only)
+export async function checkMetaPageSubscription(pageId: string): Promise<MetaPageSubscription> {
+  await requireRole(['admin']);
+  const ctx = await savedMetaPage(String(pageId).trim());
+  if ('error' in ctx) return { status: 'error', message: ctx.error! };
+  const r = await checkPageLeadgen(ctx.page.page_id, ctx.token);
+  if (!r.ok) return { status: 'error', message: r.message };
+  return r.subscribed
+    ? { status: 'subscribed', fields: r.fields, message: 'Subscribed: new Instant Form leads from this Page reach HomeQuote.' }
+    : { status: 'not_subscribed', fields: r.fields, message: 'Not subscribed: Meta is not sending this Page’s leads to HomeQuote yet.' };
+}
+
+// Subscribe the HomeQuote app to a saved Page's `leadgen` webhook, with the token already in Vercel (admin only).
+export async function subscribeMetaPage(pageId: string): Promise<MetaPageSubscription> {
+  const me = await requireRole(['admin']);
+  const ctx = await savedMetaPage(String(pageId).trim());
+  if ('error' in ctx) return { status: 'error', message: ctx.error! };
+  const r = await subscribePageLeadgen(ctx.page.page_id, ctx.token);
+  if (!r.ok) return { status: 'error', message: r.message };
+  // Audit row (append-only table; written with the service client, which RLS requires for inserts).
+  await createAdminClient().from('meta_setup_log').insert({
+    actor_user_id: me.id,
+    contractor_id: ctx.page.contractor_id,
+    action: 'page_leadgen_subscribe',
+    via: 'app',
+    metadata: { page_id: ctx.page.page_id, fields: r.fields },
+  });
+  revalidatePath('/app/integrations/meta');
+  return { status: 'subscribed', fields: r.fields, message: 'Subscribed: new Instant Form leads from this Page now reach HomeQuote.' };
 }
 
 // Generate (or rotate) the API key for a generic provider (website/zapier/api).
