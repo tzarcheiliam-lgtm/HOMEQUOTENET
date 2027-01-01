@@ -10,6 +10,9 @@ import { MEETING_STEPS, type FollowUpStep, type MeetingStep } from '@/lib/sms/re
 
 type Templates<K extends string> = Record<K, string>;
 export interface ReminderFormValue {
+  /** First name homeowner texts are signed by; blank: the company name alone. */
+  texter: string;
+  aiFollowups: boolean;
   contractor: { enabled: boolean; host: string; brand: string; templates: Templates<MeetingStep> };
   homeowner: { enabled: boolean; templates: Templates<MeetingStep> };
   followups: { enabled: boolean; days: number[]; keepGoing: boolean; everyDays: number; templates: Templates<FollowUpStep> };
@@ -88,12 +91,19 @@ export function RemindersForm({ value }: { value: ReminderFormValue }) {
   const set = <K extends keyof ReminderFormValue>(k: K, v: Partial<ReminderFormValue[K]>) => setCfg((c) => ({ ...c, [k]: typeof c[k] === 'object' ? { ...(c[k] as object), ...v } : v }));
   const host = cfg.contractor.host.trim() || d.contractor.host;
   const brand = cfg.contractor.brand.trim() || d.contractor.brand;
+  const texter = cfg.texter.trim() || null;
   const sortedDays = daysProblem ? d.followups.days : [...days].sort((a, b) => a - b);
 
   return (
     <form action={action} className="space-y-6">
       <input type="hidden" name="config" value={payload} />
       <p className="text-sm text-muted-foreground">Texts go out through your Mac with the usual rules: texting hours in their time zone, opt-outs, do-not-call and the daily limit. A reminder that can’t go out in time is skipped, never sent late. Rescheduled meetings get their reminders again.</p>
+
+      <div className="max-w-sm space-y-1.5">
+        <Label htmlFor="rem_texter">Homeowner texts come from</Label>
+        <Input id="rem_texter" value={cfg.texter} maxLength={30} placeholder="First name, e.g. Liam" onChange={(e) => setCfg((c) => ({ ...c, texter: e.target.value }))} />
+        <p className="text-xs text-muted-foreground">First name only: “Hey Sam, it’s {texter || 'Liam'} with Pool Masters.” The assistant also writes as this person. Leave blank to use the company name alone. If someone asks whether they’re texting a bot, it always says it’s an automated assistant for the team.</p>
+      </div>
 
       <section className="space-y-3 rounded-lg border p-4">
         <Toggle checked={cfg.contractor.enabled} onChange={(v) => set('contractor', { enabled: v })} label="Contractor sales meetings" hint="Meetings booked from the calling workspace. Texts the decision maker’s number on the meeting, or the company phone." />
@@ -120,7 +130,7 @@ export function RemindersForm({ value }: { value: ReminderFormValue }) {
           <ol className="space-y-4 border-l [&>li]:-ml-[5px]">
             {MEETING_STEPS.map((s) => (
               <StepEditor key={s} id={`rem_h_${s}`} label={MEETING_WHEN[s].label} when={MEETING_WHEN[s].when} value={cfg.homeowner.templates[s]} fallback={d.homeowner.templates[s]}
-                vars={{ first_name: 'Sam', host: 'Acme Remodeling', how: 'free estimate visit', when: MEETING_WHEN[s].sampleWhen }}
+                vars={{ first_name: 'Sam', texter, host: 'Acme Remodeling', how: 'free estimate visit', when: MEETING_WHEN[s].sampleWhen }}
                 onChange={(v) => set('homeowner', { templates: { ...cfg.homeowner.templates, [s]: v } })} />
             ))}
           </ol>
@@ -136,7 +146,7 @@ export function RemindersForm({ value }: { value: ReminderFormValue }) {
             {daysProblem ? <p role="alert" className="text-xs text-destructive">{daysProblem}</p> : <p className="text-xs text-muted-foreground">Up to three, e.g. 1, 3, 7.</p>}
           </div>
           <Toggle checked={cfg.followups.keepGoing} onChange={(v) => set('followups', { keepGoing: v })} label="Keep texting until they reply or text STOP"
-            hint={`After the follow-ups, one text every ${cfg.followups.everyDays} days with no end date: a different line each time, often with real open times, ending “Text STOP to stop these.” The last follow-up below is then not sent. Many texts with no reply can get your number reported as junk.`} />
+            hint={`After the follow-ups, one text every ${cfg.followups.everyDays} days with no end date: a different text each time, some with real open times. The first one and every third after it end with “Text STOP and I’ll stop texting.” The last follow-up below is then not sent. Many texts with no reply can get your number reported as junk.`} />
           {cfg.followups.keepGoing && (
             <div className="max-w-xs space-y-1.5">
               <Label htmlFor="rem_every">Every how many days</Label>
@@ -144,12 +154,14 @@ export function RemindersForm({ value }: { value: ReminderFormValue }) {
               {everyProblem ? <p role="alert" className="text-xs text-destructive">{everyProblem}</p> : null}
             </div>
           )}
+          <Toggle checked={cfg.aiFollowups} onChange={(v) => setCfg((c) => ({ ...c, aiFollowups: v }))} label="Write each follow-up for that person"
+            hint="The assistant writes every follow-up from their project, form answers and the last thing they said, so no two read alike. Each one is checked before it goes out: no prices, promises, links, phone numbers or times we don’t have open, nothing about being a person or a bot, and never a repeat. If it fails a check, the standard wording below goes out instead. Wording you change yourself is always sent as written." />
           <ol className="space-y-4 border-l [&>li]:-ml-[5px]">
             {[...sortedDays.map((day, i) => ({ step: (i === sortedDays.length - 1 ? 'final' : (['first', 'second'] as const)[i]) as FollowUpStep, when: `Day ${day}, if they never replied` }))
               .filter((x) => !(cfg.followups.keepGoing && x.step === 'final')),
               { step: 'nudge' as const, when: 'They replied, then went quiet on our question' }, { step: 'nudge_last' as const, when: 'Still quiet 3 days after their last reply' }].map(({ step: s, when }) => (
               <StepEditor key={s} id={`rem_f_${s}`} label={FOLLOW_LABEL[s]} when={when} value={cfg.followups.templates[s]} fallback={d.followups.templates[s]}
-                vars={{ first_name: 'Sam', project: 'bathroom remodel', sender: 'HomeQuote' }}
+                vars={{ first_name: 'Sam', texter, project: 'bathroom remodel', sender: 'HomeQuote' }}
                 onChange={(v) => set('followups', { templates: { ...cfg.followups.templates, [s]: v } })} />
             ))}
           </ol>

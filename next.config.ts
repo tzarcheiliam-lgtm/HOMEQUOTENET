@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   // function reads. Keep those photos (served statically) out of every function: the extra size
   // pushed the deployment past Vercel's function limit.
   outputFileTracingExcludes: {
-    '/**': ['./public/estimator/**'],
+    '/**': ['./public/estimator/**', './public/lp/**'],
     '/estimator/**': ['./public/**'],
     '/embed/**': ['./public/**'],
   },

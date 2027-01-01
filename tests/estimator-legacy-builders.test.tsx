@@ -82,7 +82,7 @@ describe('the Legacy Builders estimator', () => {
   it('is a registered ADU funnel under the builder’s own name, licence and phone, prices hidden until contact', () => {
     expect(ESTIMATOR_SLUGS).toContain('legacy-builders');
     expect(contractor).toMatchObject({
-      trade: 'adu', experience: 'funnel', contractorName: 'Legacy Builders LA', licenseLabel: 'CSLB #1126676',
+      trade: 'adu', experience: 'funnel', contractorName: 'Legacy Builders LA', licenseLabel: 'CSLB #1143149',
       phone: '(323) 600-4813', funnelSlug: 'legacy-builders', revealRange: 'after_contact', pricesConfirmed: true,
     });
     expect(contractor.network).toBeUndefined();
@@ -105,22 +105,27 @@ describe('the Legacy Builders estimator', () => {
     const at = (sel: FunnelSelection) => estimateFunnel(SPEC, template, normalizeFunnelSelection(SPEC, sel)).total;
     const std = { finish: 'standard', kitchen: 'standard', bath: 'standard', storage: 'standard' };
     const top = { finish: 'luxe', kitchen: 'upgraded', bath: 'upgraded', storage: 'more' };
-    expect(at({ model: 'studio', ...std })).toMatchObject({ low: 170_000, high: 191_000 });
-    expect(at({ model: '1bed', ...std })).toMatchObject({ low: 203_000, high: 228_000 });
-    expect(at({ model: '2bed', ...std })).toMatchObject({ low: 293_000, high: 329_000 });
-    expect(at({ model: '3bed', ...std })).toMatchObject({ low: 385_000, high: 432_000 });
-    // Studio: no storage step. 170 + 25 + 19 + 5 = 219k.
-    expect(at({ model: 'studio', ...top })!.low).toBe(219_000);
-    // 3 bed with every upgrade: 385 + 25 + 19 + 5 + 3.5 = 437.5k (rounded down to the thousand).
-    expect(at({ model: '3bed', ...top })!.low).toBe(437_000);
+    expect(at({ model: 'studio', ...std })).toMatchObject({ low: 160_000, high: 180_000 });
+    expect(at({ model: '1bed', ...std })).toMatchObject({ low: 191_000, high: 214_000 });
+    expect(at({ model: '2bed', ...std })).toMatchObject({ low: 275_000, high: 308_000 });
+    expect(at({ model: '3bed', ...std })).toMatchObject({ low: 362_000, high: 406_000 });
+    // Studio: no storage step. 160 + 23.5 + 17.9 + 4.7 = 206.1k (rounded down to the thousand).
+    expect(at({ model: 'studio', ...top })!.low).toBe(206_000);
+    // 3 bed with every upgrade: 362 + 23.5 + 17.9 + 4.7 + 3.3 = 411.4k (rounded down to the thousand).
+    expect(at({ model: '3bed', ...top })!.low).toBe(411_000);
     // Each upgrade on its own, on the two bedroom (a different size tier from the studio).
-    expect(at({ model: '2bed', ...std, finish: 'luxe' })!.low).toBe(318_000);
-    expect(at({ model: '2bed', ...std, kitchen: 'upgraded' })!.low).toBe(312_000);
-    expect(at({ model: '2bed', ...std, bath: 'upgraded' })!.low).toBe(298_000);
-    expect(at({ model: '2bed', ...std, storage: 'more' })!.low).toBe(296_000);
+    expect(at({ model: '2bed', ...std, finish: 'luxe' })!.low).toBe(298_000);
+    expect(at({ model: '2bed', ...std, kitchen: 'upgraded' })!.low).toBe(292_000);
+    expect(at({ model: '2bed', ...std, bath: 'upgraded' })!.low).toBe(279_000);
+    expect(at({ model: '2bed', ...std, storage: 'more' })!.low).toBe(278_000);
+    // Owner 2026-12-17: his top finish is "Legacy" (option id stays 'luxe'); HomeQuote's own ADU page keeps "Luxe".
+    expect(SPEC.steps.find((st) => st.id === 'finish')!.options.find((o) => o.id === 'luxe')!.title).toBe('Legacy');
+    expect(template.questions.find((q) => q.id === 'finish')!.options.find((o) => o.id === 'luxe')!.label).toBe('Legacy');
+    expect(template.questions.filter((q) => q.id.startsWith('finishUp_')).every((q) => q.label === 'Legacy finish')).toBe(true);
+    expect(getEstimator('adu')!.template.questions.find((q) => q.id === 'finish')!.options.find((o) => o.id === 'luxe')!.label).toBe('Luxe');
     // HomeQuote's own ADU page keeps its own prices.
     const adu = getEstimator('adu')!.template;
-    expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(170_000);
+    expect(estimateFunnel(SPEC, adu, normalizeFunnelSelection(SPEC, { model: 'studio', ...std })).total!.low).not.toBe(160_000);
   });
 
   it('shows "Starting from" Marty’s own figure, not a range (booking screen and shared design)', () => {
@@ -135,12 +140,16 @@ describe('the Legacy Builders estimator', () => {
       <FunnelBookingScreen slug="legacy-builders" spec={SPEC} contractor={contractor} template={publicTemplate(template, contractor)} selection={sel} embedded={false} headingId="h" result={result} />,
     );
     const t = text(html);
-    expect(t).toContain('Starting from $385,000');
+    expect(t).toContain('Starting from $362,000');
+    // Owner's call 2026-12-17: the monthly payment on a 12.5-year loan shows to everyone, with its fine print.
+    expect(t).toMatch(/or about \$4,027\/mo ?\*/);
+    expect(t).toContain('150 months (12.5 years)');
+    expect(t).not.toContain('Demo');
     expect(t).toContain('Starting price, not a quote.');
     expect(t).not.toContain('$432,000');
     expect(t).not.toMatch(/ballpark/i);
     const shared = sharedDesignView(SPEC, template, sel, true);
-    expect(shared.range).toBe('Starting from $385,000');
+    expect(shared.range).toBe('Starting from $362,000');
     expect(shared.priceLabel).toBe('Starting price');
   });
 
@@ -154,11 +163,11 @@ describe('photos', () => {
   const DIR = '/estimator/legacy-builders/';
   const key = (src: string) => src.replace(/^.*\//, '').replace(/\.webp$/, '');
 
-  it('every shown step on every path has its own photo file (full and small); the plans are HomeQuote’s', () => {
+  it('every shown step on every path has its own photo file (full and small); the plans are Legacy’s own (front wall matches the exteriors)', () => {
     for (const sel of all) {
       for (const s of activeSteps(SPEC, sel)) {
         const p = funnelPhoto(SPEC, s.id, sel);
-        expect(p.src.startsWith(s.id === 'model' ? '/estimator/adu/funnel/plan-' : DIR), p.src).toBe(true);
+        expect(p.src.startsWith(s.id === 'model' ? `${DIR}plan-` : DIR), p.src).toBe(true);
         expect(file(p.src), p.src).toBe(true);
         expect(p.srcSm && file(p.srcSm), p.srcSm).toBe(true);
         expect(p.alt).toMatch(/AI-generated/);
@@ -204,7 +213,8 @@ describe('pages', () => {
     expect(html).not.toContain('id="fn-timeline"');
     expect(t).not.toMatch(/\b(weeks?|months?)\b/i);
     for (const id of ['studio', '1bed', '2bed', '3bed']) expect(html).toContain(`href="/estimator/legacy-builders/design?step=1&amp;model=${id}"`);
-    expect(t).toContain('CSLB #1126676');
+    expect(t).toContain('CSLB #1143149');
+    expect(t).not.toContain('1126676');
     // No price on the landing (revealed only after the contact step).
     expect(t).not.toMatch(/\$\d/);
     const meta = await landingMetadata({ params: Promise.resolve({ slug: 'legacy-builders' }) });
@@ -222,7 +232,7 @@ describe('pages', () => {
       await FunnelDesignPage({ params: Promise.resolve({ slug: 'legacy-builders' }), searchParams: Promise.resolve({ step: '1', model: '2bed' }) }),
     );
     expect(text(design)).toContain('Step 1 of 5');
-    expect(design).toContain('/estimator/adu/funnel/plan-2bed');
+    expect(design).toContain('/estimator/legacy-builders/plan-2bed');
     const finish = renderToStaticMarkup(
       await FunnelDesignPage({ params: Promise.resolve({ slug: 'legacy-builders' }), searchParams: Promise.resolve({ step: '2', model: '2bed', finish: 'luxe' }) }),
     );
@@ -260,7 +270,7 @@ describe('lead through the legacy-builders client funnel', () => {
     expect(funnelConfig.questions.map((q) => q.id)).toEqual(['service', 'zip', 'homeowner', 'timeline']);
     expect(funnelConfig.logoIncludesName).toBe(true);
     expect(funnelConfig.primaryColor).toBe('#111111');
-    expect(funnelConfig.trust.license).toContain('CSLB #1126676');
+    expect(funnelConfig.trust.license).toContain('CSLB #1143149');
     expect(funnelConfig.calendarProvider).toBe('homequote');
     expect(JSON.stringify(funnelConfig)).not.toMatch(/ballpark/i);
   });

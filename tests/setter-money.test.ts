@@ -153,8 +153,11 @@ describe('money on the table queue', () => {
       item('confirm', '2026-10-28T18:00:00Z'),
       item('confirm', '2026-10-27T20:00:00Z'),
       item('callback', '2026-10-26T09:00:00Z'),
+      item('result', '2026-10-20T18:00:00Z'),
     ]);
     expect(ranked.map((r) => r.id)).toEqual([
+      // A past meeting with no result comes first: nothing else can sell until it's logged.
+      'result-2026-10-20T18:00:00Z',
       'confirm-2026-10-27T20:00:00Z',
       'confirm-2026-10-28T18:00:00Z',
       'callback-2026-10-26T09:00:00Z',

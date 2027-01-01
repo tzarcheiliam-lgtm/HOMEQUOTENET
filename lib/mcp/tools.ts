@@ -37,6 +37,29 @@ const str = (v: unknown, max = 500) => (typeof v === 'string' && v.trim() ? v.tr
 const uuid = (v: unknown, what: string) => (typeof v === 'string' && UUID.test(v) ? v : fail(`${what} must be an id (uuid) from another tool's results.`));
 const int = (v: unknown, lo: number, hi: number, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), lo), hi) : dflt);
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? (v.length > max ? `${v.slice(0, max)}…` : v) : v ?? null);
+/** HomeQuote's business time zone. Raw *_at fields stay UTC ISO; *_pacific fields are what to say to the owner. */
+export const PT = 'America/Los_Angeles';
+const ptFmt = new Intl.DateTimeFormat('en-US', { timeZone: PT, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+/** "Wed, Dec 23, 2026, 12:00 PM PST": the owner may be abroad (Bali), so never leave the conversion to the reader. */
+export const pacific = (iso: unknown): string | null => {
+  if (typeof iso !== 'string' || !iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(+d) ? null : ptFmt.format(d);
+};
+/**
+ * A date the model passes in: "2026-12-23" is that whole Pacific day (start, or end with endOfDay), and a zone-less
+ * "2026-12-23T10:00" is Pacific wall time. Anything with a zone or Z is taken as given.
+ */
+export function pacificInput(v: string, endOfDay = false): Date {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const wall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(v);
+  if (day || wall) {
+    const ms = parseWallTime(day ? `${v}T00:00` : v.slice(0, 16), PT);
+    if (ms === null) return new Date(NaN);
+    return new Date(day && endOfDay ? ms + 86_400_000 : ms);
+  }
+  return new Date(v);
+}
 const name = (r: { first_name?: string | null; last_name?: string | null } | null | undefined) => [r?.first_name, r?.last_name].filter(Boolean).join(' ') || 'Unnamed lead';
 const link = (path: string) => `${publicSiteUrl()}${path}`;
 const STATUS_VALUES = LEAD_STATUSES.map((s) => s.value as string);
@@ -128,7 +151,7 @@ export const TOOLS: ToolDef[] = [
         query: { type: 'string', description: 'Part of a name, phone, email or city.' },
         status: { type: 'string', enum: STATUS_VALUES, description: 'Pipeline status.' },
         source: { type: 'string', description: 'Lead source, e.g. website, meta, manual.' },
-        created_after: { type: 'string', description: 'ISO date, e.g. 2026-10-01.' },
+        created_after: { type: 'string', description: 'Pacific date, e.g. 2026-10-01.' },
         limit: { type: 'number', description: '1-50. Default 20.' },
       },
     },
@@ -142,10 +165,10 @@ export const TOOLS: ToolDef[] = [
       if (status) { if (!STATUS_VALUES.includes(status)) fail(`Unknown status. Use one of: ${STATUS_VALUES.join(', ')}.`); q = q.eq('status', status); }
       const source = str(args.source, 40); if (source) q = q.eq('source', source);
       const after = str(args.created_after, 40);
-      if (after) { const d = new Date(after); if (Number.isNaN(+d)) fail('created_after must be a date like 2026-10-01.'); q = q.gte('created_at', d.toISOString()); }
+      if (after) { const d = pacificInput(after); if (Number.isNaN(+d)) fail('created_after must be a date like 2026-10-01.'); q = q.gte('created_at', d.toISOString()); }
       const { data, error } = await q.order('created_at', { ascending: false }).limit(int(args.limit, 1, 50, 20));
       if (error) fail('Could not search leads.');
-      return (data ?? []).map((l: any) => ({ id: l.id, name: name(l), phone: l.phone, email: l.email, city: l.city, state: l.state, status: l.status, source: l.source, qualification: l.qualification_status, created_at: l.created_at, link: link(`/app/leads/${l.id}`) }));
+      return (data ?? []).map((l: any) => ({ id: l.id, name: name(l), phone: l.phone, email: l.email, city: l.city, state: l.state, status: l.status, source: l.source, qualification: l.qualification_status, received_pacific: pacific(l.created_at), created_at: l.created_at, link: link(`/app/leads/${l.id}`) }));
     },
   },
   {
@@ -177,14 +200,14 @@ export const TOOLS: ToolDef[] = [
       return {
         id, name: name(lead), link: link(`/app/leads/${id}`),
         contact: { phone: lead.phone, email: lead.email, address: lead.address, city: lead.city, state: lead.state, zip: lead.zip },
-        status: lead.status, source: lead.source, created_at: lead.created_at,
+        status: lead.status, source: lead.source, received_pacific: pacific(lead.created_at), created_at: lead.created_at,
         project: { description: clip(lead.project_description, 800), budget: lead.budget_range, timeline: lead.timeline, urgency: lead.urgency, estimated_job_value: lead.estimated_job_value },
         qualification: { status: lead.qualification_status, notes: clip(lead.qualification_notes, 400) },
         consent: { granted: lead.consent_granted, at: lead.consent_at },
-        activity: (acts ?? []).map((a: any) => ({ type: a.type, text: clip(a.body, 400), at: a.created_at })),
-        texting: convo ? { status: (convo as any).status, prefers: (convo as any).mode, texting_as: (convo as any).sender_name, summary: clip((convo as any).summary, 500), assistant_answers_replies: !(convo as any).workflow_owned, messages: [...(msgs ?? [])].reverse().map((m: any) => ({ from: m.direction === 'in' ? 'lead' : 'us', text: clip(m.body, 500), status: m.status, at: m.created_at })) } : null,
+        activity: (acts ?? []).map((a: any) => ({ type: a.type, text: clip(a.body, 400), at_pacific: pacific(a.created_at), at: a.created_at })),
+        texting: convo ? { status: (convo as any).status, prefers: (convo as any).mode, texting_as: (convo as any).sender_name, summary: clip((convo as any).summary, 500), assistant_answers_replies: !(convo as any).workflow_owned, messages: [...(msgs ?? [])].reverse().map((m: any) => ({ from: m.direction === 'in' ? 'lead' : 'us', text: clip(m.body, 500), status: m.status, at_pacific: pacific(m.created_at), at: m.created_at })) } : null,
         assignments: (assigns ?? []).map((a: any) => ({ contractor: coName.get(a.contractor_id) ?? a.contractor_id, status: a.status })),
-        appointments: (appts ?? []).map((a: any) => ({ id: a.id, scheduled_at: a.scheduled_at, status: a.status, location: a.location })),
+        appointments: (appts ?? []).map((a: any) => ({ id: a.id, when_pacific: pacific(a.scheduled_at), scheduled_at: a.scheduled_at, status: a.status, location: a.location })),
       };
     },
   },
@@ -193,11 +216,11 @@ export const TOOLS: ToolDef[] = [
     title: 'List appointments',
     description: 'Appointments in a date range (default: the next 14 days) with the lead, contractor, time and status.',
     scope: 'read',
-    inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'ISO date/time. Default now.' }, to: { type: 'string', description: 'ISO date/time. Default 14 days after "from".' }, status: { type: 'string', description: 'e.g. scheduled, held, cancelled, no_show.' } } },
+    inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'Date or date/time. A plain date (2026-12-23) or zone-less time (2026-12-23T10:00) is Pacific. Default now.' }, to: { type: 'string', description: 'Date or date/time; a plain date includes that whole Pacific day. Default 14 days after "from".' }, status: { type: 'string', description: 'e.g. scheduled, held, cancelled, no_show.' } } },
     annotations: readOnly,
     run: async (db, args) => {
-      const from = str(args.from) ? new Date(String(args.from)) : new Date();
-      const to = str(args.to) ? new Date(String(args.to)) : new Date(from.getTime() + 14 * 86_400_000);
+      const from = str(args.from) ? pacificInput(String(args.from)) : new Date();
+      const to = str(args.to) ? pacificInput(String(args.to), true) : new Date(from.getTime() + 14 * 86_400_000);
       if (Number.isNaN(+from) || Number.isNaN(+to)) fail('from/to must be dates like 2026-10-28.');
       let q = db.from('appointments').select('id,assignment_id,lead_id,contact_name,scheduled_at,status,location').gte('scheduled_at', from.toISOString()).lte('scheduled_at', to.toISOString());
       const status = str(args.status, 40); if (status) q = q.eq('status', status);
@@ -216,7 +239,7 @@ export const TOOLS: ToolDef[] = [
       const coName = new Map((cos ?? []).map((c: any) => [c.id, c.name]));
       return (appts ?? []).map((a: any) => {
         const as = byAssign.get(a.assignment_id) as any; const l = leadById.get(as?.lead_id ?? a.lead_id) as any;
-        return { id: a.id, scheduled_at: a.scheduled_at, status: a.status, location: a.location, lead: l ? { id: l.id, name: name(l), phone: l.phone, city: l.city, link: link(`/app/leads/${l.id}`) } : a.contact_name ? { name: a.contact_name } : null, contractor: as ? coName.get(as.contractor_id) ?? null : null };
+        return { id: a.id, when_pacific: pacific(a.scheduled_at), scheduled_at: a.scheduled_at, status: a.status, location: a.location, lead: l ? { id: l.id, name: name(l), phone: l.phone, city: l.city, link: link(`/app/leads/${l.id}`) } : a.contact_name ? { name: a.contact_name } : null, contractor: as ? coName.get(as.contractor_id) ?? null : null };
       });
     },
   },

@@ -50,26 +50,66 @@ function fieldsFromMeta(value: MetaLeadValue): Fields {
   return { values, labels };
 }
 
+const pickKey = (f: Record<string, string>, ...keys: string[]) => keys.find((k) => f[k] != null && f[k] !== '') ?? null;
 const pick = (f: Record<string, string>, ...keys: string[]) => {
-  for (const k of keys) {
-    if (f[k] != null && f[k] !== '') return f[k];
-  }
-  return null;
+  const k = pickKey(f, ...keys);
+  return k ? f[k] : null;
 };
 
-// Custom questions are named by whoever builds the form, so match by keyword.
+// Custom questions are named by whoever builds the form, so match by keyword. Checked in this order, first match wins:
+// ownership ("do you own the home where the project is?") and location ("what city or ZIP is the project in?") both
+// mention the project, so they are recognised before the project keywords.
+const OWNERSHIP_RE = /(^|_)(own|owns|owner|homeowner|rent|renting)(_|\?|,|$)/;
+const LOCATION_RE = /(^|_)(city|zip|zip_code|postal|location|neighborhood)(_|\?|$)/;
 const TIMELINE_RE = /timeline|timeframe|time_frame|when|how_soon|start/;
-const BUDGET_RE = /budget|price|spend/;
-const PROJECT_RE = /pool|project|service|type_of|looking_for|interested|describe|details/;
+const BUDGET_RE = /budget|price|spend|investment|invest|cost|afford/;
+const PROJECT_RE = /pool|project|service|type_of|looking_for|interested|describe|details|planning|remodel|renovat|kitchen|bath|adu|addition|garage|build|scope/;
 
-function mapCustomAnswers(f: Fields) {
+/**
+ * Multiple-choice answers arrive as Meta's option keys ("1-3_months", "tile_&_coping", "yes,_i_own_it").
+ * Shown as words ("1-3 months", "Tile & coping", "Yes, i own it", "ASAP"); typed text (spaces or capitals) is untouched.
+ * The original stays in the intake event's raw payload.
+ */
+export function readableAnswer(v: string): string {
+  // Option keys are one lower-case token ("resurfacing", "1-3_months"); anything else was typed by the person.
+  if (/\s/.test(v) || v.includes('@') || v !== v.toLowerCase()) return v;
+  if (v === 'asap') return 'ASAP';
+  const t = v.replace(/_+/g, ' ').trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** "Encino 91316", "91316", "Encino, CA" → the ZIP and/or the city in it. */
+function splitLocation(v: string): { city: string | null; zip: string | null } {
+  const m = v.match(/\b(\d{5})(?:-\d{4})?\b/);
+  const zip = m ? m[1] : null;
+  const rest = (m ? v.replace(m[0], ' ') : v).replace(/\b(ca|california)\b\.?/gi, ' ').replace(/[,\s]+/g, ' ').trim();
+  return { zip, city: rest && /[a-z]/i.test(rest) ? rest : null };
+}
+
+/**
+ * Every answer that did not become a lead column, keyed by the form's own field name. Custom questions always land
+ * here; a standard field does too when another field already filled its column (e.g. `work_email` next to `email`,
+ * `address` next to `street_address`) or when the column only keeps a yes/no (consent), so no answer is ever dropped.
+ */
+function mapCustomAnswers(f: Fields, used: Set<string>) {
   const answers: Record<string, string> = {};
   let timeline: string | null = null;
   let budget: string | null = null;
+  let location: { city: string | null; zip: string | null } = { city: null, zip: null };
   const project: string[] = [];
-  for (const [key, val] of Object.entries(f.values)) {
-    if (!val || STANDARD_KEYS.has(key)) continue;
+  for (const [key, raw] of Object.entries(f.values)) {
+    if (!raw) continue;
+    if (STANDARD_KEYS.has(key)) {
+      if (!used.has(key)) answers[f.labels[key] ?? key] = raw;
+      continue;
+    }
+    const val = readableAnswer(raw);
     answers[f.labels[key] ?? key] = val;
+    if (OWNERSHIP_RE.test(key)) continue; // kept in answers only; it is not the project
+    if (LOCATION_RE.test(key)) {
+      if (!location.city && !location.zip) location = splitLocation(raw);
+      continue;
+    }
     if (!timeline && TIMELINE_RE.test(key)) timeline = val;
     else if (!budget && BUDGET_RE.test(key)) budget = val;
     else if (PROJECT_RE.test(key)) project.push(val);
@@ -79,6 +119,7 @@ function mapCustomAnswers(f: Fields) {
     timeline,
     budget_range: budget,
     project_description: project.length ? project.join(' · ') : null,
+    location,
   };
 }
 
@@ -93,20 +134,38 @@ export function normalizeMetaValue(value: MetaLeadValue): NormalizedLead {
   const fields = fieldsFromMeta(value);
   const f = fields.values;
 
+  // Which standard field fills each column; the rest are kept in `answers`.
+  const used = new Set<string>();
+  const take = (...keys: string[]) => {
+    const k = pickKey(f, ...keys);
+    if (k) used.add(k);
+    return k ? f[k] : null;
+  };
   const fullName =
-    pick(f, 'full_name', 'name') ??
-    ([pick(f, 'first_name'), pick(f, 'last_name')].filter(Boolean).join(' ') ||
+    take('full_name', 'name') ??
+    ([take('first_name'), take('last_name')].filter(Boolean).join(' ') ||
       null);
+
+  const phone = take('phone_number', 'phone', 'mobile_number');
+  const email = take('email', 'work_email');
+  const address = take('street_address', 'address');
+  const state = take('state', 'province');
+  const city = take('city');
+  const zip = take('zip_code', 'post_code', 'postal_code', 'zip');
+  // After every standard column is taken, so `used` is complete.
+  const { location, ...mapped } = mapCustomAnswers(fields, used);
 
   return {
     full_name: fullName,
-    phone: pick(f, 'phone_number', 'phone', 'mobile_number'),
-    email: pick(f, 'email', 'work_email'),
-    address: pick(f, 'street_address', 'address'),
-    city: pick(f, 'city'),
-    state: pick(f, 'state', 'province'),
-    zip: pick(f, 'zip_code', 'post_code', 'postal_code', 'zip'),
-    ...mapCustomAnswers(fields),
+    phone,
+    email,
+    address,
+    state,
+    // A custom "what city or ZIP is the project in?" answer fills these only when the standard fields are absent.
+    // A city typed into the ZIP box ("Upland") is the city, not a ZIP.
+    city: city ?? location.city ?? (zip && !/\d/.test(zip) ? zip : null),
+    zip: (zip && /\d/.test(zip) ? zip : null) ?? location.zip,
+    ...mapped,
     source: 'meta',
     platform: platformName(value?.platform),
     campaign: text(value?.campaign_name),

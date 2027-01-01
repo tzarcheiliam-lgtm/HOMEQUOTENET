@@ -26,7 +26,6 @@ import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templ
  */
 
 const DIR = '/estimator/legacy-builders/';
-const PLAN_DIR = '/estimator/adu/funnel/';
 const AI = '(AI-generated example design)';
 
 const photo = (key: string, alt: string, dir = DIR): FunnelPhoto => ({ src: `${dir}${key}.webp`, srcSm: `${dir}${key}-sm.webp`, alt });
@@ -40,9 +39,14 @@ const MODEL_WORDS: Record<AduModel, string> = {
 const STANDARD_WORDS = 'warm-white stucco, white windows and a charcoal shingle roof';
 const LUXE_WORDS = 'smooth white stucco, black windows and door and a standing-seam metal roof';
 
-/** Step 1: the model's furnished floor plan (HomeQuote's ADU plans, one style and scale). */
+/**
+ * Step 1: the model's furnished floor plan, Legacy's own (2026-12-17): its front wall matches the
+ * step 2 exterior (the sliding glass door on the left, the entry door near the middle, the windows
+ * on the right). Sketches: scripts/legacy-builders-plan-sketches-front.py, rendered by kie.ai in
+ * the same style as HomeQuote's shared plans (which /estimator/adu keeps).
+ */
 const PLANS = Object.fromEntries(
-  ADU_MODELS.map((m) => [m, photo(`plan-${m}`, `Furnished 3D floor plan of a ${MODEL_WORDS[m]} ${AI}`, PLAN_DIR)]),
+  ADU_MODELS.map((m) => [m, photo(`plan-${m}`, `Furnished 3D floor plan of a ${MODEL_WORDS[m]} with a sliding glass door and the front door on its front wall ${AI}`)]),
 ) as Record<AduModel, FunnelPhoto>;
 
 /** Step 2: the model in the same landscaped backyard. */
@@ -84,7 +88,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   // Legacy Builders' brand is black and white (the LB wordmark): black for every action instead of the funnel blue.
   theme: { accent: '#111111', accentHover: '#2b2b2b', accentPress: '#000000', accentInk: '#111111', focus: 'rgb(17 17 17 / 0.3)' },
   landing: {
-    // From their site footer ("LICENSED, BONDED & INSURED · CSLB #1126676") and FAQ (Los Angeles County).
+    // CSLB #1143149, active (checked 2026-12-17). Housing-ad rules: no rental, family or tenant lines.
     announcement: 'Licensed ADU builder · Los Angeles County',
     headline: 'Backyard homes, built to last',
     subline: 'Design your ADU in 60 seconds and see its starting price, with a free consultation.',
@@ -96,9 +100,8 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     heroPosition: '50% 40%',
     // public/estimator/legacy-builders/logo.png: the LB LEGACY BUILDERS wordmark, trimmed (785 x 160).
     logo: { aspect: 785 / 160 },
-    // Their site: "Design, permitting, and construction, all managed under one license."
     intro: {
-      headline: 'We design, permit and build backyard ADUs, all under one license.',
+      headline: 'We design, permit and build backyard ADUs, with one team from start to finish.',
       chip: 'Building across Los Angeles County',
       photo: real('real-intro-kitchen', `An ADU kitchen with sage shaker cabinets, floating wood shelves and a vaulted ceiling, ${REAL} in Highland Park`),
     },
@@ -107,9 +110,9 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
       subline: 'Four floor plans to start from. Choose one, then make it yours.',
       cta: 'Design this model',
       items: [
-        { optionId: 'studio', title: 'Studio', specs: 'Studio · 1 bath · about 350 sq ft', tagline: 'A home office, a guest suite or a rental that pays its way.', photo: photo('ext-studio-luxe', `A new studio ADU in a landscaped backyard ${AI}`) },
-        { optionId: '1bed', title: 'One bedroom', specs: '1 bed · 1 bath · about 500 sq ft', tagline: 'Room for family to stay close, with a door that closes.', photo: photo('ext-1bed-standard', `A new one-bedroom ADU in a landscaped backyard ${AI}`) },
-        { optionId: '2bed', title: 'Two bedroom', specs: '2 bed · 1 or 2 baths · about 750 sq ft', tagline: 'A full home for a growing family or a long-term tenant.', photo: photo('ext-2bed-luxe', `A new two-bedroom ADU in a landscaped backyard ${AI}`) },
+        { optionId: 'studio', title: 'Studio', specs: 'Studio · 1 bath · about 350 sq ft', tagline: 'A home office, a guest suite or a quiet studio.', photo: photo('ext-studio-luxe', `A new studio ADU in a landscaped backyard ${AI}`) },
+        { optionId: '1bed', title: 'One bedroom', specs: '1 bed · 1 bath · about 500 sq ft', tagline: 'A private bedroom with a door that closes.', photo: photo('ext-1bed-standard', `A new one-bedroom ADU in a landscaped backyard ${AI}`) },
+        { optionId: '2bed', title: 'Two bedroom', specs: '2 bed · 1 or 2 baths · about 750 sq ft', tagline: 'Two bedrooms and a full kitchen.', photo: photo('ext-2bed-luxe', `A new two-bedroom ADU in a landscaped backyard ${AI}`) },
         { optionId: '3bed', title: 'Three bedroom', specs: '3 bed · 2 baths · about 1,000 sq ft', tagline: 'Our largest plan: space for everyone under one roof.', photo: photo('ext-3bed-standard', `A new three-bedroom ADU in a landscaped backyard ${AI}`) },
       ],
       note: 'Have a different layout in mind? Bring it to your free consultation.',
@@ -167,7 +170,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
       label: 'Choose your finish.',
       options: [
         { id: 'standard', title: 'Standard', subtitle: 'Shingle roof, white windows', answers: { finish: ['standard'] } },
-        { id: 'luxe', title: 'Luxe', subtitle: 'Metal roof, black windows, smooth stucco', answers: { finish: ['luxe'], ...upgradeAnswers('finish') } },
+        { id: 'luxe', title: 'Legacy', subtitle: 'Metal roof, black windows, smooth stucco', answers: { finish: ['luxe'], ...upgradeAnswers('finish') } },
       ],
       photo: { kind: 'variants', by: [{ stepId: 'model' }], photos: FINISH_VARIANTS },
     },
@@ -206,7 +209,7 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
   contactStep: {
     eyebrow: 'Last step',
     headline: 'Your estimate is ready.',
-    subline: 'Where should we send it?',
+    subline: 'Where should we send it? Your starting price is on the next screen. No cost, no obligation.',
     cta: 'Get my estimate',
     homeowner: { label: 'Are you the homeowner?', yes: 'Yes', no: 'No' },
     trustLine: 'Free consultation · Licensed, bonded & insured · No obligation',
@@ -217,6 +220,16 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     priceNote: 'Starting price, not a quote. Legacy Builders sets your firm price after a free consultation and a look at your lot.',
     // Owner's call (2026-12-12): "Starting from $175,000" (Marty's own figure), not a range.
     priceDisplay: 'startingFrom',
+    // Owner's call (2026-12-17): "or about $X/mo" on a 12.5-year (150-month) loan next to the starting price.
+    // 8.99% APR is a placeholder until Legacy's lender confirms real terms.
+    financingLive: true,
+    exampleFinancing: {
+      apr: 8.99,
+      months: 150,
+      label: 'or about {monthly}/mo*',
+      disclosure:
+        '*Example only, not an offer of credit: the full starting price financed with $0 down at {apr} APR for {months} months (12.5 years), about {perThousand}/mo per $1,000 financed. Your rate, payment and approval depend on your credit and the lender’s terms.',
+    },
     bookingTitle: 'A quick {minutes}-minute call. {host} will call you at the time you pick.',
     noRangeText: 'Priced at your free consultation',
     followUpText: 'The Legacy Builders team will call you shortly to talk through your ADU and set up your free consultation.',

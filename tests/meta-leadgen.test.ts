@@ -41,6 +41,92 @@ describe('Meta Instant Form field mapping', () => {
     expect(n.platform).toBe('facebook');
     expect(normalizeMetaValue({ leadgen_id: '2' }).answers).toBeNull();
   });
+  it('maps a remodel form: street address, city, ZIP, project, timeline and budget', () => {
+    const n = normalizeMetaValue({
+      leadgen_id: '777', page_id: 'legacy-page', form_id: 'legacy-form',
+      field_data: [
+        fd('full_name', 'Sam Ortiz'), fd('phone_number', '+13105550199'), fd('email', 'sam@example.com'),
+        fd('street_address', '1234 Burwood Ave'), fd('city', 'Los Angeles'), fd('zip_code', '90034'),
+        fd('what_would_you_like_to_build?', 'ADU', 'Kitchen remodel'),
+        fd('when_are_you_looking_to_start?', 'In 1-3 months'),
+        fd('what_is_your_budget?', '$150k-$250k'),
+        fd('do_you_own_the_property?', 'Yes'),
+      ],
+    });
+    expect(n).toMatchObject({
+      full_name: 'Sam Ortiz', phone: '+13105550199', email: 'sam@example.com',
+      address: '1234 Burwood Ave', city: 'Los Angeles', zip: '90034',
+      project_description: 'ADU, Kitchen remodel', timeline: 'In 1-3 months', budget_range: '$150k-$250k',
+      page_id: 'legacy-page', form_id: 'legacy-form', external_lead_id: '777',
+    });
+    // Every custom answer is kept verbatim, including ones with no column of their own.
+    expect(n.answers).toEqual({
+      'what_would_you_like_to_build?': 'ADU, Kitchen remodel',
+      'when_are_you_looking_to_start?': 'In 1-3 months',
+      'what_is_your_budget?': '$150k-$250k',
+      'do_you_own_the_property?': 'Yes',
+    });
+    expect(normalizeMetaValue({ field_data: [fd('when_are_you_looking_to_start?', 'asap'), fd('which_best_describes_your_project?', 'resurfacing')] }))
+      .toMatchObject({ timeline: 'ASAP', project_description: 'Resurfacing' });
+  });
+  it('never drops a standard answer whose column another field already filled', () => {
+    const n = normalizeMetaValue({
+      leadgen_id: '778',
+      field_data: [
+        fd('email', 'home@example.com'), fd('work_email', 'office@example.com'),
+        fd('street_address', '9 Main St'), fd('address', '9 Main St, Apt 2'),
+        fd('phone_number', '+18185550100'), fd('mobile_number', '+18185550111'),
+        fd('consent', 'I agree'),
+      ],
+    });
+    expect(n).toMatchObject({ email: 'home@example.com', address: '9 Main St', phone: '+18185550100', consent_granted: true });
+    expect(n.answers).toEqual({
+      work_email: 'office@example.com', address: '9 Main St, Apt 2', mobile_number: '+18185550111', consent: 'I agree',
+    });
+  });
+  // Question keys copied from Pool Masters' live forms (answers are made up).
+  it('keeps the ownership answer out of the project and reads Meta option keys as words', () => {
+    const n = normalizeMetaValue({
+      leadgen_id: '779',
+      field_data: [
+        fd('full_name', 'Pat Kim'), fd('zip_code', '91364'),
+        fd('which_best_describes_your_project?', 'tile_&_coping'),
+        fd('when_are_you_looking_to_start?', '1-3_months'),
+        fd('do_you_own_the_home_with_the_pool?', 'yes'),
+      ],
+    });
+    expect(n).toMatchObject({ project_description: 'Tile & coping', timeline: '1-3 months', zip: '91364', budget_range: null });
+    expect(n.answers).toEqual({
+      'which_best_describes_your_project?': 'Tile & coping',
+      'when_are_you_looking_to_start?': '1-3 months',
+      'do_you_own_the_home_with_the_pool?': 'Yes',
+    });
+  });
+  it('maps an "investment range" budget and a "city or ZIP" location question', () => {
+    const n = normalizeMetaValue({
+      leadgen_id: '780',
+      field_data: [
+        fd('what_are_you_planning?', 'full_backyard_(pool_+_landscape)'),
+        fd('what_investment_range_are_you_planning_for?', '$50k-$80k'),
+        fd('when_do_you_want_to_start?', 'within_3_months'),
+        fd('do_you_own_the_home_where_the_project_is?', 'yes,_i_own_it'),
+        fd('what_city_or_zip_code_is_the_project_in?', 'Encino 91316'),
+      ],
+    });
+    expect(n).toMatchObject({
+      project_description: 'Full backyard (pool + landscape)', budget_range: '$50k-$80k', timeline: 'Within 3 months',
+      city: 'Encino', zip: '91316',
+    });
+    expect(n.answers?.['do_you_own_the_home_where_the_project_is?']).toBe('Yes, i own it');
+    expect(n.answers?.['what_city_or_zip_code_is_the_project_in?']).toBe('Encino 91316');
+    // A ZIP-only or city-only answer fills just that column; the standard fields win when both exist.
+    expect(normalizeMetaValue({ field_data: [fd('what_city_or_zip_code_is_the_project_in?', '91316')] })).toMatchObject({ zip: '91316', city: null });
+    expect(normalizeMetaValue({ field_data: [fd('what_city_or_zip_code_is_the_project_in?', 'Sherman Oaks, CA')] })).toMatchObject({ zip: null, city: 'Sherman Oaks' });
+    expect(normalizeMetaValue({ field_data: [fd('city', 'Tarzana'), fd('what_city_or_zip_code_is_the_project_in?', 'Encino 91316')] })).toMatchObject({ city: 'Tarzana', zip: '91316' });
+    // A city typed into the ZIP box.
+    expect(normalizeMetaValue({ field_data: [fd('zip_code', 'Upland')] })).toMatchObject({ city: 'Upland', zip: null });
+    expect(normalizeMetaValue({ field_data: [fd('zip_code', '91601-1636')] })).toMatchObject({ zip: '91601-1636' });
+  });
   it('uses the Graph lead id when no leadgen_id is present', () => {
     expect(normalizeMetaValue({ id: '555', field_data: [] }).external_lead_id).toBe('555');
   });

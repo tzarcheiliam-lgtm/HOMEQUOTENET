@@ -137,7 +137,7 @@ export function ChooseSlide() {
   return (
     <Slide tone="light">
       <Heading>Choose how you want to grow.</Heading>
-      <div className="mt-14 grid grid-cols-[1fr_1.25fr_1fr] items-center gap-6">
+      <div className="mx-auto mt-14 grid w-full max-w-[1200px] grid-cols-[1.2fr_1fr] items-center gap-8">
         {TIERS.map((t) => {
           const featured = !!t.recommended;
           const selected = tier === t.id;

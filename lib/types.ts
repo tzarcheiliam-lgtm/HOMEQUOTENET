@@ -534,6 +534,8 @@ export interface ProspectSalesAppointment {
   /** Migration 0079: contractor's monthly payment (commission base) and when they cancelled. */
   monthly_fee?: number | string | null;
   churned_at?: string | null;
+  /** Migration 0083: how the meeting went, in the closer's words (admin-only). */
+  meeting_recap?: string | null;
   created_by: string | null;
   updated_by: string | null;
   created_at: string;

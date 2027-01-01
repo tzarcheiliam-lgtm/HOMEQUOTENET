@@ -9,6 +9,7 @@ import type { FunnelBookingScreenProps } from '../screens';
 import { bookingFrameUrl, plainBookingTitle, priceEyebrow, priceRange, readCalendlyMessage } from './state';
 import { ShareDesignButton } from './share-design';
 import { RoofPreview } from './roof-preview';
+import { CountUp } from './count-up';
 import { designNoun, shareDesignPath, shareMessage } from '@/lib/estimator/share';
 
 /**
@@ -80,7 +81,7 @@ export function FunnelBookingScreen({
   const frame = !embedded && calendarUrl && host ? bookingFrameUrl(calendarUrl, host) : null;
   const tel = telHref(contractor.phone);
   const examplePrices = contractor.pricesConfirmed === false;
-  const example = demoFinancing && step.exampleFinancing && range ? step.exampleFinancing : null;
+  const example = (step.financingLive || demoFinancing) && step.exampleFinancing && range ? step.exampleFinancing : null;
   const monthly = example ? exampleFinancingLine(result.estimate.low, example) : null;
   // "Send my design to my partner": the signed link from the lead route (shows the ballpark), else the picks alone.
   const shareUrl = result.shareUrl ?? shareDesignPath(slug, spec, selection);
@@ -114,19 +115,21 @@ export function FunnelBookingScreen({
           {priceEyebrow(spec, selection)}
         </p>
         <p className="mt-2.5 text-[clamp(26px,7.6vw,31px)] font-medium leading-[1.1] tracking-[-0.02em] text-[var(--fn-ink)] tabular-nums [text-wrap:balance]">
-          {range ?? step.noRangeText ?? 'Priced at your free on-site visit'}
+          {range ? <CountUp text={range} /> : (step.noRangeText ?? 'Priced at your free on-site visit')}
         </p>
         {monthly && example ? (
-          // DEMO ONLY, right under the range: an example payment, never an offer (the fine print is behind "See details").
+          // Right under the range: an example payment, never an offer (the fine print is behind "See details"). Demo-only unless step.financingLive.
           <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5" data-funnel-demo-financing="">
             <p className="text-[16.5px] leading-[24px] text-[var(--fn-text)] tabular-nums">
               {monthlyParts(monthly).before}
-              <span className="font-medium text-[var(--fn-ink)]">{monthlyParts(monthly).amount}</span>
+              <span className="font-medium text-[var(--fn-ink)]"><CountUp text={monthlyParts(monthly).amount} /></span>
               {monthlyParts(monthly).after}
             </p>
-            <span className="inline-flex h-[19px] items-center rounded-full bg-[#fff4e0] px-[7px] text-[10.5px] font-semibold uppercase leading-none tracking-[0.07em] text-[#8a4b00] shadow-[inset_0_0_0_1px_rgba(138,75,0,0.16)]">
-              Demo
-            </span>
+            {step.financingLive ? null : (
+              <span className="inline-flex h-[19px] items-center rounded-full bg-[#fff4e0] px-[7px] text-[10.5px] font-semibold uppercase leading-none tracking-[0.07em] text-[#8a4b00] shadow-[inset_0_0_0_1px_rgba(138,75,0,0.16)]">
+                Demo
+              </span>
+            )}
             <button
               type="button"
               aria-expanded={details}

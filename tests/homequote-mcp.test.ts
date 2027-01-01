@@ -103,6 +103,27 @@ describe('HomeQuote MCP: reading', () => {
     expect(lead.data).toMatchObject({ id: leadId, name: 'Ada Lee', contact: { city: 'Encino' }, texting: null });
     expect((await call(keys.reader, 'get_lead', { lead_id: 'not-an-id' })).isError).toBe(true);
   });
+  it('every time comes with its Pacific wall time, and plain dates are Pacific days (the owner is often abroad)', async () => {
+    const { pacific, pacificInput } = await import('@/lib/mcp/tools');
+    expect(pacific('2026-12-23T20:00:00+00:00')).toBe('Wed, Dec 23, 2026, 12:00 PM PST');
+    expect(pacificInput('2026-12-23').toISOString()).toBe('2026-12-23T08:00:00.000Z');
+    expect(pacificInput('2026-12-23', true).toISOString()).toBe('2026-12-24T08:00:00.000Z');
+    expect(pacificInput('2026-12-23T10:00').toISOString()).toBe('2026-12-23T18:00:00.000Z');
+    expect(pacificInput('2026-12-23T10:00:00Z').toISOString()).toBe('2026-12-23T10:00:00.000Z');
+
+    const coId = randomUUID(); const asg = randomUUID(); const tzLead = randomUUID();
+    await q(`insert into public.leads(id,first_name,last_name,phone,status,source) values ($1,'Tess','Zone','(818) 555-0599','new','website')`, [tzLead]);
+    await q(`insert into public.contractors(id,name) values ($1,'Pool Masters LA')`, [coId]);
+    await q(`insert into public.lead_assignments(id,lead_id,contractor_id) values ($1,$2,$3)`, [asg, tzLead, coId]);
+    // 7 PM Pacific on Dec 23 is already Dec 24 in UTC (and Dec 24 morning in Bali): a plain "2026-12-23" must still find it.
+    await q(`insert into public.appointments(assignment_id, scheduled_at) values ($1,'2026-12-24T03:00:00Z')`, [asg]);
+    const list = await call(keys.reader, 'list_appointments', { from: '2026-12-23', to: '2026-12-23' });
+    expect(list.data).toHaveLength(1);
+    expect(list.data[0]).toMatchObject({ when_pacific: 'Wed, Dec 23, 2026, 7:00 PM PST', contractor: 'Pool Masters LA' });
+    const init = await (await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, keys.reader)).json();
+    expect(init.result.instructions).toMatch(/Pacific Time \(America\/Los_Angeles\)/);
+    expect(init.result.instructions).toMatch(/never convert times to the admin's or your device's time zone/);
+  });
   it('business_summary counts new leads by source', async () => {
     const s = await call(keys.reader, 'business_summary', { days: 7 });
     expect(s.data.newLeads).toBeGreaterThanOrEqual(1);

@@ -1,6 +1,13 @@
-# Meta lead capture — setup and test checklist (Pool Masters)
+# Meta lead capture — setup and test checklist (Pool Masters pattern; Legacy Builders and Earthcare below)
 
-Status: code written and unit-tested; **not deployed, migration 0035 not applied, nothing verified end to end.**
+Status (checked 2026-12-29):
+- **Verified in production:** migrations 0035 and 0036 are in effect (`leads.answers/page_id/fbp/fbc`, `lead_intake_events.page_id`,
+  `funnel_sessions.measurement_allowed` and the unique index `uq_leads_meta_external` all exist); the webhook is deployed (wrong
+  verify token → 403, bad or missing `X-Hub-Signature-256` → 401); the Meta env vars are set in Vercel (names checked only); the
+  integration is on. **Pool Masters is live end to end with real leads:** 46 Instant Form leads from Page `835963602930453` arrived,
+  assigned to Pool Masters LA, with the Meta lead ID, form ID and Page ID, and each one fired the new-lead alert email and in-app alert.
+- **Fixed 2026-12-29:** answer mapping (see §8). Old Pool Masters leads keep the old mapping until they are backfilled.
+- **Not verified yet:** Legacy Builders and Earthcare (see §8); the Lead Ads Testing Tool steps in §3 for those Pages.
 
 ## 0. Before deploying
 
@@ -121,3 +128,34 @@ Proposed checkbox label: "Allow advertising measurement (shares limited, hashed 
 Items for counsel (not decided here): whether default-on (opt-out) is acceptable for a California-only audience; California
 "sharing" / opt-out-of-sharing disclosures and Global Privacy Control handling; whether the TCPA consent text should stay separate from
 this notice; wording for Instant Form disclosures; retention of the stored identifiers.
+
+## 8. Legacy Builders LA and Earthcare Pools (2026-12-29)
+
+| | Legacy Builders LA | Earthcare Pools |
+|---|---|---|
+| HomeQuote contractor | `9eab25b9-f687-44fc-a121-657714dae64c` (Legacy Builders LA) | `8240b54e-f664-45d4-bb55-c0b47acbfdd5` (Earthcare Pools, created 2026-12-29) |
+| Facebook Page | not looked up yet (Business Settings of business `1724476392603425`) | `362916334406119` |
+| Ad account | `1781971392861950` | `4734097863574187` (HomeQuote business `980967591353451`) |
+| Page added to `/app/integrations/meta` | no | no (add it with the contractor once Page access is approved) |
+| Page token env var | `META_PAGE_ACCESS_TOKEN_<legacy page id>`: not set | `META_PAGE_ACCESS_TOKEN_362916334406119`: not set |
+| Subscribed to `leadgen` | no | no: waiting for the client to approve HomeQuote's Page access |
+| Test lead | not run | not run |
+
+Steps for each Page, in order:
+1. Business Settings → System users → the HomeQuote system user → **Assign assets** → the Page (Full control) and the ad
+   account. Generate a token for the HomeQuote app with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list`,
+   `pages_read_engagement`. If the permission screen says **Advanced access** or **Business Verification** is needed, stop: Liam requests it.
+2. Vercel → Production env → add `META_PAGE_ACCESS_TOKEN_<page id>` with that token (sensitive), redeploy.
+3. `/app/integrations/meta` → add the Page ID with its contractor and sender name, save.
+4. Subscribe: on `/app/integrations/meta`, the saved Page's row shows **Leads subscription** (checked live with the token in
+   Vercel) and a **Subscribe Page to leads** button. It adds `leadgen` to the HomeQuote app's subscription on that Page, keeping
+   any fields it already had, and writes a `meta_setup_log` row. No token leaves Vercel. (The CLI fallback,
+   `scripts/meta-subscribe-page.mjs`, needs the token on the machine running it.)
+5. Lead Ads Testing Tool → that Page and form → create a lead. Expect it in HomeQuote within a minute under the contractor, with
+   `source=meta`, form ID, Page ID and Meta lead ID; then "Re-submit"/re-deliver and confirm no second lead; then delete the test lead.
+
+Answer mapping (fixed 2026-12-29, `lib/integrations/meta.ts`, tests in `tests/meta-leadgen.test.ts`): full name, phone, email,
+street address, city, ZIP are first-class columns; project, timeline and budget questions are matched by keyword; every other
+answer (ownership, anything unmapped) is kept in `leads.answers`. Pool Masters' live forms showed four problems, now fixed: the
+"do you own the home" answer was appended to the project; "investment range" was not read as the budget; "what city or ZIP is the
+project in?" never filled city/ZIP; option keys like `1-3_months` were stored raw.

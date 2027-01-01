@@ -47,7 +47,7 @@ beforeAll(async () => {
 }, 120000);
 
 describe('0060 daily call goals', () => {
-  it('defaults every profile to 100 and rejects out-of-range goals', async () => {
+  it('defaults every profile to 100 (0081) and rejects out-of-range goals', async () => {
     const { rows } = await db.query<{ daily_call_goal: number }>(
       'select daily_call_goal from public.profiles where id = $1',
       [id.caller]

@@ -196,7 +196,7 @@ export function SolutionSlide() {
           </div>
         </div>
       </div>
-      <FinePrint>Texting, qualifying and booking are part of Managed Growth and Full Pipeline.</FinePrint>
+      <FinePrint>Texting, qualifying and booking are part of every package.</FinePrint>
     </Slide>
   );
 }

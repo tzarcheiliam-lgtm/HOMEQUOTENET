@@ -11,6 +11,8 @@ import { SetterDashboard } from '@/components/setter/setter-dashboard';
 import { getSetterDashboard } from '@/lib/data/setter-dashboard';
 import { getMobileHome } from '@/lib/data/mobile-home';
 import { PageHeader } from '@/components/ui/page-header';
+import { MissingResultsBanner } from '@/components/calls/missing-results-banner';
+import { countMeetingsNeedingResult } from '@/lib/data/prospects';
 
 export const metadata = { title: 'Dashboard · HomeQuote Network' };
 
@@ -51,8 +53,14 @@ export default async function DashboardPage() {
   }
 
   if (profile.role === 'admin') {
-    const data = await getAdminDashboard();
-    return withMobile(<AdminDashboard data={data} name={profile.full_name} />);
+    const [data, missingResults] = await Promise.all([getAdminDashboard(), countMeetingsNeedingResult(profile)]);
+    return (
+      <>
+        {/* Above both layouts, so phones see it too. */}
+        <MissingResultsBanner count={missingResults} viewer="admin" className="mb-4 lg:mb-6" />
+        {withMobile(<AdminDashboard data={data} name={profile.full_name} />)}
+      </>
+    );
   }
 
   // Setters: one money-first home for phone and desktop. If its numbers cannot

@@ -25,6 +25,8 @@ function reminderFormValue(raw: unknown): ReminderFormValue {
   const custom = <K extends string>(t: unknown, keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, typeof r(t)[k] === 'string' ? (r(t)[k] as string) : ''])) as Record<K, string>;
   const raw_ = r(raw);
   return {
+    texter: cfg.texter,
+    aiFollowups: cfg.aiFollowups,
     contractor: { enabled: cfg.contractor.enabled, host: String(r(raw_.contractor).host ?? ''), brand: String(r(raw_.contractor).brand ?? ''), templates: custom(r(raw_.contractor).templates, MEETING_STEPS) },
     homeowner: { enabled: cfg.homeowner.enabled, templates: custom(r(raw_.homeowner).templates, MEETING_STEPS) },
     followups: { enabled: cfg.followups.enabled, days: cfg.followups.days, keepGoing: cfg.followups.keepGoing, everyDays: cfg.followups.everyDays, templates: custom(r(raw_.followups).templates, FOLLOW_UP_STEPS) },
@@ -43,7 +45,7 @@ export default async function TextingPage() {
     db.from('sms_settings').select('*').eq('id', true).maybeSingle(),
     db.from('sms_conversations').select('*').order('updated_at', { ascending: false }).limit(60),
   ]);
-  const s = settings ?? { enabled: false, stopped_at: null, bridge_last_seen_at: null, window_start_hour: 8, window_end_hour: 21, daily_cap: 200, contractor_funnels_enabled: false, bot_extra_instructions: null, house_sender_name: null, opening_template: null, first_text_delay_minutes: 0, max_ai_turns: 14, max_ai_replies_per_day: 150 };
+  const s = settings ?? { enabled: false, stopped_at: null, bridge_last_seen_at: null, window_start_hour: 8, window_end_hour: 21, daily_cap: 200, contractor_funnels_enabled: false, bot_extra_instructions: null, house_sender_name: null, opening_template: null, first_text_delay_minutes: 0, first_text_delay_seconds: 0, reply_delay_seconds: 5, max_ai_turns: 14, max_ai_replies_per_day: 150 };
   const seen = s.bridge_last_seen_at ? new Date(s.bridge_last_seen_at) : null;
   const bridgeUp = !!seen && Date.now() - +seen < 60_000;
   const rows = convos ?? [];

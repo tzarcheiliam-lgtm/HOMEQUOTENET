@@ -15,7 +15,7 @@ import { DM_REACHED_OUTCOMES } from '@/lib/calls/constants';
 import {
   COMBO_THRESHOLD,
   DEDUPE_WINDOW_MS,
-  countsAsConversation,
+  countsTowardGoal,
   milestoneCrossed,
   milestoneMessage,
   tierFor,
@@ -145,7 +145,7 @@ export function GoalProvider({
   const bump = useCallback<GoalContextValue['bump']>(({ key, outcome, unanswered }) => {
     const now = Date.now();
     const { count: prev, combo: prevCombo, goal, bumps: current, recent } = live.current;
-    const counted = countsAsConversation({ outcome, unanswered });
+    const counted = countsTowardGoal({ outcome, unanswered });
     const seen = [
       ...recent.filter((r) => r.key === key).map((r) => Date.parse(r.at)),
       ...current.filter((b) => b.key === key && b.counted).map((b) => b.at),

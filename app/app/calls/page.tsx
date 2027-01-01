@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { requireCallWorkspace } from '@/lib/auth';
 import {
+  countMeetingsNeedingResult,
   getCallerDashboard,
   listCallers,
   listProspectFilterOptions,
@@ -13,6 +14,7 @@ import { CALL_VIEWS, type CallSort, type CallView } from '@/lib/calls/constants'
 import { buttonVariants } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { CallsSubnav } from '@/components/calls/calls-subnav';
+import { MissingResultsBanner } from '@/components/calls/missing-results-banner';
 import { CallerDashboard } from '@/components/calls/caller-dashboard';
 import { ViewTabs } from '@/components/calls/view-tabs';
 import { ProspectFilters } from '@/components/calls/prospect-filters';
@@ -74,13 +76,14 @@ export default async function CallsPage({
   };
 
   const callers = await listCallers();
-  const [result, options, dashboard, snapshot, board] = await Promise.all([
+  const [result, options, dashboard, snapshot, board, missingResults] = await Promise.all([
     listProspects(filters, me, callers),
     listProspectFilterOptions(),
     isAdmin ? null : getCallerDashboard(me.id),
     // Shared with the layout's HUD (cached per request); never blocks the list.
     getGoalSnapshot(me.id).catch((): GoalSnapshot | null => null),
     isAdmin ? getTeamBoard().catch((): BoardRow[] => []) : Promise.resolve([] as BoardRow[]),
+    countMeetingsNeedingResult(me),
   ]);
 
   const done = first(sp.done) === '1';
@@ -111,6 +114,8 @@ export default async function CallsPage({
       </PageHeader>
 
       <CallsSubnav />
+
+      <MissingResultsBanner count={missingResults} viewer={isAdmin ? 'admin' : 'partner'} />
 
       {dashboard ? <CallerDashboard data={dashboard} name={me.full_name} week={snapshot?.week} /> : null}
 
