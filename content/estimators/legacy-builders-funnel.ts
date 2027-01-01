@@ -128,6 +128,14 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     // No timeline section: build timelines are discussed in the consultation, never promised on the page (owner, 2026-12-12).
     projectsNote: 'Real ADUs we built across Los Angeles.',
     projects: PROJECTS,
+    // Zach's own testimonial video (Marty's Drive, "lincoln tesimonial full.mp4"), his words cut only at sentence
+    // breaks; no timeline or cost lines (owner: timelines are for the consultation). First name and neighbourhood only.
+    testimonial: {
+      quote: 'This is the best experience with a contractor that I’ve had. Marty and Rudy were great for the whole process. They were no pressure. I’d recommend them to anyone.',
+      name: 'Zach',
+      detail: 'New ADU and front-house remodel, Highland Park',
+      photo: real('real-testimonial-lincoln', `The new backyard ADU from Zach's Highland Park project, with white siding, black windows and a Juliet balcony, ${REAL}`),
+    },
     closing: {
       headline: 'Together, we’ll build your legacy.',
       subline: 'Design your ADU, see its starting price, and book a free consultation.',

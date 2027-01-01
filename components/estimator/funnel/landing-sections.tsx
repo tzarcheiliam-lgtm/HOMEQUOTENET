@@ -5,6 +5,7 @@ import type {
   FunnelLandingModels,
   FunnelLandingPhoto,
   FunnelLandingStandards,
+  FunnelLandingTestimonial,
   FunnelLandingTimeline,
 } from '@/lib/estimator/funnel/types';
 
@@ -152,6 +153,31 @@ export function LandingClosing({ closing, designHref, cta }: { closing: FunnelLa
         <Link href={designHref} className="fn-btn mt-6 h-[52px] w-full max-w-[353px] bg-white text-[17px] text-[#0a0a0a] hover:bg-white/90 active:bg-white/80 lg:w-auto lg:px-6">
           {cta}
         </Link>
+      </div>
+    </section>
+  );
+}
+
+export function LandingTestimonial({ testimonial }: { testimonial: FunnelLandingTestimonial }) {
+  return (
+    <section aria-label="What a client says" className="bg-white">
+      <div className={`mx-auto grid w-full max-w-[1120px] items-center gap-8 px-8 py-14 lg:gap-14 lg:py-24 ${testimonial.photo ? 'lg:grid-cols-[1.15fr_1fr]' : ''}`}>
+        <figure>
+          <blockquote className="text-balance text-[24px] font-medium leading-[1.22] tracking-[-0.018em] text-[#0a0a0a] lg:text-[34px] lg:leading-[1.18]">
+            <span aria-hidden="true">“</span>
+            {testimonial.quote}
+            <span aria-hidden="true">”</span>
+          </blockquote>
+          <figcaption className="mt-6 text-[16px] leading-[22px] text-[#2b2a27] lg:text-[17px]">
+            <span className="font-medium text-[#0a0a0a]">{testimonial.name}</span>
+            {testimonial.detail ? <span className="text-[var(--fn-muted)]"> · {testimonial.detail}</span> : null}
+          </figcaption>
+        </figure>
+        {testimonial.photo ? (
+          <div className="relative overflow-hidden rounded-[16px] bg-[#e9e6e0] shadow-[0_0_0_1px_rgb(0_0_0/0.06)]">
+            <Photo photo={testimonial.photo} sizes="(min-width: 1024px) 500px, 100vw" className="aspect-[4/3] w-full object-cover" />
+          </div>
+        ) : null}
       </div>
     </section>
   );

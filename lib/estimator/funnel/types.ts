@@ -166,13 +166,15 @@ export type FunnelLanding = {
   reviews?: FunnelReviewsConfig;
   /**
    * Optional Buildoly-homepage sections below the hero (a builder's own landing, e.g. Legacy Builders):
-   * each renders only when set, in this order: intro, models, standards, timeline, (projects), closing.
+   * each renders only when set, in this order: intro, models, standards, timeline, (projects), testimonial, closing.
    * The pool, bathroom, kitchen, ADU and roofing funnels set none of them.
    */
   intro?: FunnelLandingIntro;
   models?: FunnelLandingModels;
   standards?: FunnelLandingStandards;
   timeline?: FunnelLandingTimeline;
+  /** A real client's words (from their own testimonial), after the projects. */
+  testimonial?: FunnelLandingTestimonial;
   closing?: FunnelLandingClosing;
 };
 
@@ -209,6 +211,9 @@ export type FunnelLandingTimeline = {
 
 /** The closing full-bleed photo with a headline and the button. */
 export type FunnelLandingClosing = { headline: string; subline?: string; photo: FunnelLandingPhoto };
+
+/** One client's quote, verbatim (cut only at sentence breaks), with their first name, a short line about their project and a photo of it. */
+export type FunnelLandingTestimonial = { quote: string; name: string; detail?: string; photo?: FunnelLandingPhoto };
 
 /**
  * A contractor's brand colour for every action (buttons, the selected card, the progress bar, focus rings),

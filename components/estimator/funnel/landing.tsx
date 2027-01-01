@@ -7,7 +7,7 @@ import type { ContractorEstimatorConfig } from '@/lib/estimator/types';
 import { FunnelFooter, FunnelLogo } from './chrome';
 import type { FunnelReviewsData } from '@/lib/estimator/reviews';
 import { AnnouncementBar, HeaderMenu } from './landing-bits';
-import { LandingClosing, LandingIntro, LandingModels, LandingStandards, LandingTimeline } from './landing-sections';
+import { LandingClosing, LandingTestimonial, LandingIntro, LandingModels, LandingStandards, LandingTimeline } from './landing-sections';
 import { FunnelReviews } from './reviews';
 import { photoSrcSet } from './state';
 import { funnelThemeStyle } from './theme';
@@ -183,6 +183,7 @@ export function FunnelLanding({
           </section>
         ) : null}
 
+        {landing.testimonial ? <LandingTestimonial testimonial={landing.testimonial} /> : null}
         {landing.closing ? <LandingClosing closing={landing.closing} designHref={designHref} cta={landing.cta} /> : null}
       </main>
       <FunnelFooter contractor={contractor} note={spec.photoNote} />

@@ -288,3 +288,13 @@ describe('lead through the legacy-builders client funnel', () => {
     expect(args.p_answers).toMatchObject({ service: 'detached', homeowner: 'yes', zip: '90042' });
   });
 });
+
+describe('Legacy Builders landing testimonial', () => {
+  it("quotes Zach's own words, with no timeline, cost or street address", async () => {
+    const { LEGACY_BUILDERS_FUNNEL } = await import('@/content/estimators/legacy-builders-funnel');
+    const t = LEGACY_BUILDERS_FUNNEL.landing.testimonial;
+    expect(t?.name).toBe('Zach');
+    expect(t?.quote).toContain('best experience with a contractor');
+    expect(`${t?.quote} ${t?.detail}`).not.toMatch(/\b(week|month|day|\$|Lincoln)/i);
+  });
+});
