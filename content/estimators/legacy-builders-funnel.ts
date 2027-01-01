@@ -8,14 +8,16 @@ import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templ
  * as a builder's own Buildoly-style site:
  *
  * - Landing: Buildoly's homepage sections (intro beside a floor plan, the four models, "standard
- *   in every home", no timeline, three real Legacy Builders projects, a closing photo), the Legacy
+ *   in every home", no timeline, six real Legacy Builders projects, a closing photo), the Legacy
  *   Builders wordmark, its licence and phone, its Google reviews, and its black brand colour.
  * - Photos (public/estimator/legacy-builders/, scripts/generate-legacy-builders-adu-photos.mjs):
  *   Buildoly-style eye-level renders of ONE landscaped backyard, every model in Standard and Luxe,
  *   and the inside of the same ADU in Legacy Builders' style (vaulted ceiling, floating oak
  *   shelves, glass pendants, from their real 4857 Lincoln Ave ADU). AI-generated example designs:
  *   photoNote says so. The floor plans are HomeQuote's ADU plans (public/estimator/adu/funnel/).
- *   The three "Recent projects" photos are real Legacy Builders work, unedited.
+ *   On the landing only the model cards use these renders: the hero, intro, standards, projects and
+ *   closing photos are real Legacy Builders work (their Lincoln Ave, Burwood Ave and Valleybrink Rd
+ *   ADUs, from Marty's Drive), cropped only.
  *
  * The option wording matches the price sheet sent to Marty (Google Sheet "Legacy Builders - ADU
  * Ballpark Prices"): base price per model plus Luxe finish, upgraded kitchen, upgraded bath and
@@ -65,11 +67,17 @@ const STORAGE_VARIANTS: FunnelPhotoVariant[] = (['standard', 'luxe'] as const).f
   { when: { finish, storage: 'more' }, photo: photo(`bedroom-${finish}-more`, `ADU bedroom under a vaulted ceiling with a full wall of built-in wardrobe closets, ${FINISH_INSIDE[finish]} ${AI}`) },
 ]);
 
-/** Real Legacy Builders work (4857 Lincoln Ave, Highland Park: their professional photos, unedited). */
+/** Real Legacy Builders work: their own photos and their projects' listing photos (Marty's Drive), cropped only. */
+const REAL = 'built by Legacy Builders';
+const real = (key: string, alt: string): FunnelPhoto => ({ src: `${DIR}${key}.webp`, srcSm: `${DIR}${key}-sm.webp`, alt });
+const project = (key: string, alt: string, caption: string) => ({ src: `${DIR}project-${key}.webp`, thumb: `${DIR}project-${key}-sm.webp`, alt, caption });
 const PROJECTS = [
-  { src: `${DIR}project-adu-exterior.webp`, thumb: `${DIR}project-adu-exterior-sm.webp`, alt: 'A new backyard ADU with white lap siding, black windows and a wood door, built by Legacy Builders in Highland Park', caption: 'Backyard ADU · Highland Park' },
-  { src: `${DIR}project-adu-kitchen.webp`, thumb: `${DIR}project-adu-kitchen-sm.webp`, alt: 'The ADU kitchen: sage green shaker cabinets, a vaulted ceiling and floating wood shelves', caption: 'ADU kitchen · Highland Park' },
-  { src: `${DIR}project-adu-bath.webp`, thumb: `${DIR}project-adu-bath-sm.webp`, alt: 'The ADU bathroom: a glass walk-in shower with black fixtures and a rounded mirror', caption: 'ADU bathroom · Highland Park' },
+  project('adu-exterior', `A new backyard ADU with white lap siding, black windows and a wood door, ${REAL} in Highland Park`, 'Backyard ADU · Highland Park'),
+  project('valleybrink-adu-dusk', `A lit backyard ADU beside a rebuilt pool at dusk, ${REAL} in Atwater Village`, 'ADU and pool · Atwater Village'),
+  project('burwood-adu-deck', `A dark-sided backyard ADU with wide cedar deck steps at golden hour, ${REAL} in Highland Park`, 'ADU with cedar deck · Highland Park'),
+  project('valleybrink-adu-living', `Inside the Atwater Village ADU: a living room opening onto the yard and pool through glass doors, ${REAL}`, 'ADU living room · Atwater Village'),
+  project('valleybrink-adu-kitchen', `An open ADU living room and teal kitchen, ${REAL} in Atwater Village`, 'ADU kitchen · Atwater Village'),
+  project('burwood-adu-kitchen', `An ADU kitchen with white cabinets, stacked laundry and a dining table, ${REAL} in Highland Park`, 'ADU kitchen and laundry · Highland Park'),
 ];
 
 export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
@@ -81,15 +89,18 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     headline: 'Backyard homes, built to last',
     subline: 'Design your ADU in 60 seconds and see its starting price, with a free consultation.',
     cta: 'Design your ADU',
-    heroPhoto: { src: `${DIR}ext-1bed-luxe.webp`, srcSm: `${DIR}ext-1bed-luxe-sm.webp` },
-    heroAlt: `A new one-bedroom backyard ADU with smooth white stucco, black windows and a standing-seam metal roof, in a landscaped backyard ${AI}`,
+    // Real photos on the landing (owner, 2027-01-01): hero, intro, standards, projects and closing are Legacy Builders'
+    // own work; only the model cards (and the designer's steps) keep the AI example designs.
+    heroPhoto: { src: `${DIR}real-hero-burwood-adu.webp`, srcSm: `${DIR}real-hero-burwood-adu-sm.webp` },
+    heroAlt: `A new backyard ADU with dark siding and wide cedar deck steps, ${REAL} in Highland Park`,
+    heroPosition: '50% 40%',
     // public/estimator/legacy-builders/logo.png: the LB LEGACY BUILDERS wordmark, trimmed (785 x 160).
     logo: { aspect: 785 / 160 },
     // Their site: "Design, permitting, and construction, all managed under one license."
     intro: {
       headline: 'We design, permit and build backyard ADUs, all under one license.',
       chip: 'Building across Los Angeles County',
-      photo: photo('plan-1bed', `Furnished 3D floor plan of a one-bedroom ADU ${AI}`, PLAN_DIR),
+      photo: real('real-intro-kitchen', `An ADU kitchen with sage shaker cabinets, floating wood shelves and a vaulted ceiling, ${REAL} in Highland Park`),
     },
     models: {
       heading: 'Pick your ADU',
@@ -106,18 +117,18 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     standards: {
       heading: 'Standard in every Legacy Builders ADU',
       items: [
-        { title: 'A real kitchen', text: 'Shaker cabinets, quartz counters and full-size stainless appliances.', photo: photo('kitchen-standard', `ADU kitchen with white shaker cabinets and floating oak shelves ${AI}`) },
-        { title: 'Vaulted ceilings', text: 'Open, bright rooms that feel bigger than the square footage.', photo: photo('bedroom-standard', `ADU bedroom under a vaulted ceiling ${AI}`) },
-        { title: 'A finished bathroom', text: 'Tiled tub and shower, a quartz vanity and clean modern fixtures.', photo: photo('bath-standard', `ADU bathroom with a tiled tub and shower ${AI}`) },
+        { title: 'A real kitchen', text: 'Shaker cabinets, quartz counters and full-size stainless appliances.', photo: real('real-standard-kitchen', `ADU kitchen with sage shaker cabinets, quartz counters and stainless appliances, ${REAL}`) },
+        { title: 'Vaulted ceilings', text: 'Open, bright rooms that feel bigger than the square footage.', photo: real('real-standard-vaulted', `An ADU kitchen and living room under a vaulted ceiling, ${REAL}`) },
+        { title: 'A finished bathroom', text: 'A tiled shower, a quartz vanity and clean modern fixtures.', photo: real('real-standard-bath', `ADU bathroom with a glass walk-in shower and black fixtures, ${REAL}`) },
       ],
     },
     // No timeline section: build timelines are discussed in the consultation, never promised on the page (owner, 2026-12-12).
-    projectsNote: 'Real ADUs we built, photographed as built.',
+    projectsNote: 'Real ADUs we built across Los Angeles.',
     projects: PROJECTS,
     closing: {
       headline: 'Together, we’ll build your legacy.',
       subline: 'Design your ADU, see its starting price, and book a free consultation.',
-      photo: photo('kitchen-luxe-upgraded', `ADU kitchen with oak cabinets, black window frames and a vaulted ceiling ${AI}`),
+      photo: real('real-closing-backyard', `Sunset over a new backyard ${REAL} in Highland Park`),
     },
     // Their real 5-star Google reviews under the button. The Google listing is "Legacy Builders LA"
     // (share.google link from the owner), a service-area business, so the exact name is the match.
@@ -211,6 +222,6 @@ export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
     followUpText: 'The Legacy Builders team will call you shortly to talk through your ADU and set up your free consultation.',
     reviewText: 'We book free consultations online with homeowners. Your details are saved, and the {name} team will review them before we can confirm a fit.',
   },
-  photoNote: 'Model and room photos are AI-generated example designs. Project photos are real Legacy Builders work.',
+  photoNote: 'The model photos and the designer’s room photos are AI-generated example designs. All other photos are real Legacy Builders projects.',
   designDescription: 'A few quick picks, then the starting price for your {noun} from {name} and a free consultation.',
 };

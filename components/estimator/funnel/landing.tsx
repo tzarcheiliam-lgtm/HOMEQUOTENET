@@ -139,6 +139,7 @@ export function FunnelLanding({
               decoding="async"
               draggable={false}
               className="fn-hero-photo absolute inset-0 h-full w-full select-none object-cover object-[50%_72%]"
+              style={landing.heroPosition ? { objectPosition: landing.heroPosition } : undefined}
             />
           </div>
         </section>

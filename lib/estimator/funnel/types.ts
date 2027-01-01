@@ -149,6 +149,8 @@ export type FunnelLanding = {
   cta: string;
   heroPhoto: { src: string; srcSm?: string };
   heroAlt: string;
+  /** CSS object-position for the hero photo. Default: '50% 72%' (low, for renders with a big sky). */
+  heroPosition?: string;
   /** Shown instead of heroPhoto when the server finds its file missing (e.g. a photo not generated yet). */
   heroFallback?: { src: string; srcSm?: string; alt: string };
   /**
