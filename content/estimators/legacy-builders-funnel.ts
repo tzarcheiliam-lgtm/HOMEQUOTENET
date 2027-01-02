@@ -1,5 +1,6 @@
 import type { FunnelPhoto, FunnelPhotoVariant, FunnelSpec } from '@/lib/estimator/funnel/types';
 import { ADU_MODELS, type AduModel, upgradeAnswers } from '@/lib/estimator/templates/adu';
+import { LEGACY_BUILDERS_GALLERY } from './legacy-builders-gallery';
 
 /*
  * Legacy Builders LA's ADU estimator (experience 'funnel'): the same five easy steps as
@@ -85,6 +86,8 @@ const PROJECTS = [
 ];
 
 export const LEGACY_BUILDERS_FUNNEL: FunnelSpec = {
+  // /estimator/legacy-builders/gallery: 54 real project photos from Marty's Drive (./legacy-builders-gallery.ts).
+  gallery: LEGACY_BUILDERS_GALLERY,
   // Legacy Builders' brand is black and white (the LB wordmark): black for every action instead of the funnel blue.
   theme: { accent: '#111111', accentHover: '#2b2b2b', accentPress: '#000000', accentInk: '#111111', focus: 'rgb(17 17 17 / 0.3)' },
   landing: {

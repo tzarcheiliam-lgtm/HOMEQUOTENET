@@ -335,8 +335,21 @@ export type FunnelBookingStep = {
   reviewText?: string;
 };
 
+/** One gallery photo: the full picture (lightbox, its own size) and a 4:3 thumbnail for the grid. */
+export type FunnelGalleryPhoto = { src: string; thumb: string; width: number; height: number; category: string; caption: string; alt: string };
+
+/** A builder's photo gallery (/estimator/[slug]/gallery): real project photos, filterable by category. */
+export type FunnelGallery = {
+  heading: string;
+  subline?: string;
+  categories: { id: string; label: string }[];
+  photos: FunnelGalleryPhoto[];
+};
+
 export type FunnelSpec = {
   landing: FunnelLanding;
+  /** Optional: a gallery page of real project photos, linked from the landing's header and projects. */
+  gallery?: FunnelGallery;
   /** Optional brand colour for every action (default: the funnel's blue). */
   theme?: FunnelTheme;
   /** One question per screen, in order ("STEP n OF m", m = the steps shown on this path, see showWhen). */

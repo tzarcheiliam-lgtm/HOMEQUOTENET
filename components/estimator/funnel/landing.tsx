@@ -59,6 +59,8 @@ export function FunnelLanding({
   const projects = landing.projects ?? [];
   const hasReviews = !!reviews?.reviews.length;
   const firstStepId = spec.steps[0]?.id ?? 'model';
+  const gallery = spec.gallery;
+  const galleryHref = `/estimator/${contractor.slug}/gallery`;
 
   return (
     <div className="es-fn flex min-h-[100dvh] flex-1 flex-col" style={funnelThemeStyle(spec)}>
@@ -76,6 +78,7 @@ export function FunnelLanding({
                   { href: designHref, label: landing.cta },
                   ...(landing.models ? [{ href: '#models', label: 'Models' }] : []),
                   ...(projects.length ? [{ href: '#projects', label: 'Recent projects' }] : []),
+                  ...(gallery ? [{ href: galleryHref, label: 'Gallery' }] : []),
                 ]}
                 tel={tel}
                 phone={contractor.phone}
@@ -90,6 +93,11 @@ export function FunnelLanding({
                   <a href="#projects" className="whitespace-nowrap text-[16px] text-[#0a0a0a] underline-offset-4 hover:underline">
                     Recent projects
                   </a>
+                ) : null}
+                {gallery ? (
+                  <Link href={galleryHref} className="whitespace-nowrap text-[16px] text-[#0a0a0a] underline-offset-4 hover:underline">
+                    Gallery
+                  </Link>
                 ) : null}
                 {tel ? (
                   <a href={tel} className="whitespace-nowrap text-[16px] tabular-nums text-[#0a0a0a] underline-offset-4 hover:underline">
@@ -156,6 +164,14 @@ export function FunnelLanding({
             </h2>
             <p className="mt-2 max-w-[560px] text-pretty text-[16px] leading-[23px] text-[var(--fn-muted)] lg:text-[18px] lg:leading-[26px]">
               {landing.projectsNote ?? 'Real backyards we remodeled, photographed as built.'}
+              {gallery ? (
+                <>
+                  {' '}
+                  <Link href={galleryHref} className="whitespace-nowrap font-medium text-[#0a0a0a] underline underline-offset-4">
+                    See all {gallery.photos.length} photos
+                  </Link>
+                </>
+              ) : null}
             </p>
             <ul className="-mx-8 mt-6 flex snap-x snap-mandatory scroll-px-8 gap-3 overflow-x-auto px-8 pb-2 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
               {projects.map((p) => (
