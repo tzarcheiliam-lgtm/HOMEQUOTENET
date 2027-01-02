@@ -168,7 +168,7 @@ export function FunnelLanding({
                 <>
                   {' '}
                   <Link href={galleryHref} className="whitespace-nowrap font-medium text-[#0a0a0a] underline underline-offset-4">
-                    See all {gallery.photos.length} photos
+                    See all {gallery.projects.length} projects
                   </Link>
                 </>
               ) : null}

@@ -336,14 +336,33 @@ export type FunnelBookingStep = {
 };
 
 /** One gallery photo: the full picture (lightbox, its own size) and a 4:3 thumbnail for the grid. */
-export type FunnelGalleryPhoto = { src: string; thumb: string; width: number; height: number; category: string; caption: string; alt: string };
+export type FunnelGalleryPhoto = {
+  src: string;
+  thumb: string;
+  width: number;
+  height: number;
+  caption: string;
+  alt: string;
+  /** Marks a construction photo (a small badge on the tile). Default: finished. */
+  stage?: 'before' | 'during';
+};
 
-/** A builder's photo gallery (/estimator/[slug]/gallery): real project photos, filterable by category. */
+/** One job: its photos in order (the first is the large cover tile). Named by neighbourhood, never an address. */
+export type FunnelGalleryProject = {
+  id: string;
+  title: string;
+  /** A few words for the jump link, e.g. "ADU + pool" (shown after the place). */
+  short: string;
+  place: string;
+  scope?: string;
+  photos: FunnelGalleryPhoto[];
+};
+
+/** A builder's photo gallery (/estimator/[slug]/gallery): real project photos, one section per project. */
 export type FunnelGallery = {
   heading: string;
   subline?: string;
-  categories: { id: string; label: string }[];
-  photos: FunnelGalleryPhoto[];
+  projects: FunnelGalleryProject[];
 };
 
 export type FunnelSpec = {

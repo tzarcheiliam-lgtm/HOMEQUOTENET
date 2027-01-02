@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { contractor, template, spec } = data;
   const title = `${spec.gallery.heading} · ${contractor.contractorName}`;
   const description = spec.gallery.subline ?? `Photos of real ${contractor.contractorName} projects.`;
-  const first = spec.gallery.photos[0];
+  const first = spec.gallery.projects[0]?.photos[0];
   return {
     title: { absolute: title },
     description,
